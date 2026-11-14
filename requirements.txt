@@ -1,0 +1,8 @@
+# 전체 서버(①~⑥ + /analyze) 한 번에 설치: pip install -r requirements.txt
+# 단계별로만 필요하면 각 폴더의 requirements.txt 를 쓰면 된다.
+-r backend/s1_input/requirements.txt
+-r backend/s2_preprocess/requirements.txt
+-r backend/s3_detect/requirements.txt
+-r backend/s4_retrieve/requirements.txt
+-r backend/s5_judge/requirements.txt
+-r backend/s6_approval/requirements.txt
