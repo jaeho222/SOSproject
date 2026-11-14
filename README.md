@@ -33,11 +33,12 @@ SOS는 AI로 만든 마케팅 이미지·PDF가 한국의 역사·사회·문화
   → pipeline.run:  ③ 탐지 ∥ ② OCR  →  ④ 맥락 검색  →  ⑤ 판결·검증
   → ⑥ create_approval  (Supabase approvals 에 pending 으로 등록)
   → 응답의 approval_id
-  → 결재 화면 /approval?id=<approval_id>
+  → 업로드 화면에 판결·경고·근거 표시
+  → '결재 화면으로 이동' /approval?id=<approval_id>
   → 승인 / 반려 / 수정 요청  (POST /api/approvals/{id}/decision)
 ```
 
-**현재 상태:** 업로드 화면(`frontend/src/App.jsx`)은 아직 `POST /upload`(① + ② 전처리만)를 호출합니다. 업로드 화면을 `/analyze`에 연결하고 결과의 `approval_id`로 결재 화면에 넘어가는 부분은 후속 작업입니다. 지금은 `curl`이나 CLI로 `/analyze`를 부르고, 받은 `approval_id`로 결재 화면을 엽니다. (`/approval`에 `id` 없이 들어가면 첫 번째 대기 건을 보여 줍니다.)
+업로드 화면(`frontend/src/App.jsx`)에서 파일과 게시 정보(문구·게시일·채널·대상 국가)를 입력하고 검사하면 `POST /analyze`로 ①~⑥을 실행합니다. 약 2~5분 동안 분석 중 안내가 보이며, 완료 후 판결·근거와 결재 화면 링크를 표시합니다. 결재 등록이 실패하거나 서버에 결재 키가 없어도 분석 결과와 경고를 확인할 수 있습니다. 파일이나 게시 정보를 바꾸면 이전 결과를 지우고, 이전 파일의 늦은 응답은 무시합니다. (`/approval`에 `id` 없이 들어가면 첫 번째 대기 건을 보여 줍니다.)
 
 ## 실행
 
@@ -88,8 +89,10 @@ npm install
 npm run dev     # http://localhost:5173
 ```
 
-- 업로드 화면: `http://localhost:5173/` — API 주소는 `VITE_API_URL` (기본 `http://localhost:8000`)
-- 결재 화면: `http://localhost:5173/approval?id=<approval_id>` — Vite 프록시가 `/api`를 `http://127.0.0.1:8000`으로 넘김
+- 업로드 화면: `http://localhost:5173/`
+- 결재 화면: `http://localhost:5173/approval?id=<approval_id>`
+- 기본적으로 같은 출처의 `/analyze`, `/api`를 호출하며, 개발 서버의 Vite 프록시가 `http://127.0.0.1:8000`으로 전달합니다.
+- API 서버가 다른 주소라면 `frontend/.env`에 `VITE_API_URL=http://localhost:8000`처럼 지정합니다. 업로드와 결재 화면 모두 같은 API 주소를 사용합니다. 배포 시에는 프론트와 같은 출처에서 `/analyze`, `/api`를 프록시하거나, 빌드할 때 `VITE_API_URL`을 설정하고 서버의 CORS 허용 출처도 맞춥니다.
 
 ### 서버 없이 한 장 돌려 보기 (CLI)
 
@@ -150,6 +153,7 @@ import 방식이 단계마다 달라서 폴더별로 실행합니다. 아래 테
 ```bash
 # 저장소 루트에서
 python -m pytest backend/tests          # pipeline.run · POST /analyze 연결
+                                       # test_full_workflow.py: PNG/WEBP/2페이지 PDF → ②~⑤ → ⑥ 등록·조회·세 가지 결재
 python -m pytest backend/s1_input       # 업로드 API
 python -m pytest backend/s6_approval/tests   # 결재 처리 (Supabase 호출은 가짜)
 
@@ -160,6 +164,17 @@ python -m pytest s2_preprocess s3_detect s4_retrieve s5_judge
 
 - ② 테스트는 로컬 PaddleOCR을 실제로 돌립니다 (처음엔 모델 다운로드).
 - ④ 테스트는 `.env.shared`가 있으면 Supabase 맥락 DB를 **읽습니다** (쓰기 없음).
+- `backend/tests/test_full_workflow.py`는 실제 변환·후보 병합·로컬 TF-IDF 검색·판결 검증·결재 API/DB 어댑터를 실행합니다. OCR·탐지/판결 모델 응답과 Supabase 전송만 대역으로 바꾸므로 키나 공용 DB 없이 실행됩니다. 실제 모델의 판단 품질·PaddleOCR·운영 DB 연결을 검증하는 테스트는 아닙니다.
+
+브라우저 흐름은 Playwright(Chromium)로 검사합니다. 아래 테스트는 분석·결재 HTTP 응답을 대역으로 바꿉니다.
+
+```bash
+cd frontend
+npm ci
+npx playwright install chromium
+npm run test:e2e    # 업로드→결재→승인, 등록 실패, 서버 오류, 이전 응답 무시 등
+npm run build
+```
 
 > **주의 — `backend/s6_approval/tests/test_db.py`를 `python`으로 직접 실행하면 공용 Supabase DB에 결재 건을 새로 만듭니다.** pytest로 돌릴 때는 실행되지 않습니다. 시연 전에는 직접 실행하지 마세요.
 
@@ -179,7 +194,6 @@ python -m pytest s2_preprocess s3_detect s4_retrieve s5_judge
 
 ## 알려진 한계 · 다음 작업
 
-- **업로드 화면 연결:** 업로드 화면이 아직 `/upload`만 호출함 → `/analyze` 연결과 결재 화면 이동이 필요
 - **결재 API 인증 없음:** 로그인·권한 검증이 없으므로 외부에 공개하지 않는다
 - **결재 DB 스키마가 저장소에 없음:** `approvals` · `approval_history` 테이블과 `process_approval` RPC는 Supabase에만 있음
 - **④ 테스트 1건 실패:** `test_benign_copy_has_no_evidence`가 게시일 2026-09-01로 검사하는데, Supabase 기념일 `08-29 경술국치일`이 ±3일 안에 들어와 근거가 붙음 (로컬 `calendar.json`에는 없는 항목이라 Supabase를 읽을 때만 실패)
