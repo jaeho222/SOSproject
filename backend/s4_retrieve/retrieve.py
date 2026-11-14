@@ -47,6 +47,16 @@ def retrieve(payload: dict) -> dict:
     return out
 
 
+def ocr_texts_from(preprocessed: dict) -> list[str]:
+    """② 전처리+OCR 결과(run_document_ocr 출력)에서 OCR 글자 줄을 뽑는다. 줄마다 따로 검색된다."""
+    out = []
+    for page in preprocessed.get("pages") or []:
+        ocr = page.get("ocr") or {}
+        lines = [b.get("text", "") for b in ocr.get("blocks") or []] or (ocr.get("full_text") or "").splitlines()
+        out += [t.strip() for t in lines if t and t.strip()]
+    return list(dict.fromkeys(out))   # 중복 줄 제거, 순서 유지
+
+
 def calendar_hits(payload: dict) -> list[dict]:
     """게시일 ±date_window_days 안에 있는 기념일 (context_db/calendar.json)."""
     global _calendar

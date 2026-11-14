@@ -65,3 +65,16 @@ def test_s5_parses_output():
     out = r4.retrieve({"text": "탱크데이", "post_date": "2026-05-18"})
     parsed = s5.parse_evidence(out)
     assert {e.id for e in parsed.evidence} == set(ids(out))
+
+
+def test_ocr_texts_from_preprocessed():
+    doc = {"document_id": "d", "pages": [
+        {"page_number": 1, "ocr": {"full_text": "홍어 택배 특가\n오늘만", "blocks": [
+            {"text": "홍어 택배 특가", "confidence": 0.9, "bbox": [0, 0, 1, 1]},
+            {"text": "오늘만", "confidence": 0.9, "bbox": [0, 0, 1, 1]}]}},
+        {"page_number": 2, "ocr": None},
+        {"page_number": 3, "ocr": {"full_text": "홍어 택배 특가", "blocks": []}},
+    ]}
+    texts = r4.ocr_texts_from(doc)
+    assert texts == ["홍어 택배 특가", "오늘만"]
+    assert "lex:홍어" in ids(r4.retrieve({"ocr_texts": texts}))

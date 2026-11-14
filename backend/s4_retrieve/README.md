@@ -15,6 +15,8 @@ evidence = retrieve({
 # {"evidence": [{"id", "kind", "category", "text", "source", "score", "matched_from", ...}], "category_vote": {...}}
 ```
 
+② 전처리 결과에서 OCR 글자를 꺼낼 때는 `ocr_texts_from(run_document_ocr(...))` — 줄마다 따로 검색된다.
+
 `kind`: `lexicon`(표현 사전) / `case`(논란 사례) / `calendar`(기념일) / `example`(혐오 예시 문장)
 `matched_from`: 어느 입력에서 걸렸는지 — `copy`, `ocr_0`, 후보 id, `date`, `lexicon`
 
@@ -72,6 +74,7 @@ NVIDIA GPU가 있는데 `torch.cuda.is_available()` 이 False 면 CUDA 버전 Py
 ## 점검 도구 (backend 폴더에서)
 
 ```bash
+python -m s4_retrieve.try_image 포스터.png --date 2026-05-17                                          # ② 전처리·OCR → ④ 검색 (③ 없이)
 python -m s4_retrieve.rag.cli inspect ../storage/datasets/* s4_retrieve/context_db/entries/*.json   # 파일 형식·변환 확인
 python -m s4_retrieve.rag.cli run payload.json                                                     # retrieve() 그대로 실행
 python -m s4_retrieve.rag.calibrate                                                                # 사례 기준선 점검
