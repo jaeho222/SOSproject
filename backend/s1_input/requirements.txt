@@ -1,0 +1,2 @@
+# FastAPI multipart request parsing for UploadFile/File endpoints.
+python-multipart>=0.0.20
