@@ -113,6 +113,7 @@ function App() {
     }
     setFile(nextFile);
     setPreview(URL.createObjectURL(nextFile));
+    setNotice("업로드 성공");
   };
 
   const inspectImage = () => {
