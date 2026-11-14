@@ -12,7 +12,8 @@ def preprocess(file_path, output_root="storage", dpi=200):
     입력 파일을 페이지별 PNG로 변환하고
     모델용 축소 이미지를 생성한다.
 
-    OCR은 별도로 실행하여 병렬 처리를 지원한다.
+    OCR은 별도 함수로 실행하며,
+    실제 병렬 처리는 상위 파이프라인에서 담당한다.
     """
     document_id = f"doc_{uuid.uuid4().hex[:12]}"
     output_dir = Path(output_root) / document_id
