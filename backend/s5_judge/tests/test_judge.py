@@ -1,0 +1,124 @@
+import json
+from types import SimpleNamespace
+
+from s5_judge.clients.claude import ClaudeResult, _to_result
+from s5_judge.inputs import parse_candidates, parse_evidence
+from s5_judge.judge import JUDGE_OUTPUT_SCHEMA, JudgeMeta, build_content, judge
+
+from .conftest import FakeClient
+
+
+def _ok(output, model="claude-opus-5-5"):
+    return ClaudeResult(output=output, model=model, stop_reason="end_turn")
+
+
+def test_normal_path_runs_verify(tankday):
+    meta, cands, evid = tankday
+    client = FakeClient(_ok({
+        "findings": [{
+            "title": "5·18 게시일과 '탱크' 조합", "problem": "p", "explanation": "e",
+            "risk_level": "high", "confidence": "high", "candidate_ids": ["t1"],
+            "evidence_ids": ["lex:탱크데이"], "suggestion": "다른 날짜로 게시",
+        }],
+        "approver_summary": "위험",
+    }))
+    v = judge(meta, cands, evid, client=client)
+    assert v.overall == "위험 후보"
+    assert v.model == "claude-opus-5-5" and v.effort == "medium"
+    assert v.findings[0].locations[0].candidate_id == "t1"
+    assert len(client.calls) == 1
+
+
+def test_refusal_never_passes_as_clean(tankday):
+    meta, cands, evid = tankday
+    client = FakeClient(ClaudeResult(None, "claude-opus-5-5", "refusal", refusal_category="general_harms"))
+    v = judge(meta, cands, evid, client=client)
+    assert v.overall == "추가 검토 필요"
+    assert v.refused and v.refusal_category == "general_harms"
+
+
+def test_truncated_output_goes_to_review(tankday):
+    meta, cands, evid = tankday
+    v = judge(meta, cands, evid, client=FakeClient(ClaudeResult(None, "claude-opus-5-5", "max_tokens")))
+    assert v.overall == "추가 검토 필요"
+    assert not v.refused
+
+
+def test_client_exception_returns_review_verdict(tankday):
+    """[리뷰 P2] 타임아웃·연결 실패가 예외로 터지지 않고 검토 필요로 돌아와야 한다."""
+    meta, cands, evid = tankday
+    v = judge(meta, cands, evid, client=FakeClient(raises=TimeoutError("read timed out")))
+    assert v.overall == "추가 검토 필요"
+    assert any("TimeoutError" in n for n in v.notes)
+
+
+def test_bad_input_returns_review_verdict():
+    meta = JudgeMeta(upload_id="x", image_paths=["없는_파일.png"])
+    v = judge(meta, {"candidates": []}, {"evidence": []}, client=FakeClient(_ok({"findings": []})))
+    assert v.overall == "추가 검토 필요"
+    assert any("판결 호출 실패" in n for n in v.notes)
+
+
+def test_failure_records_actual_model(tankday):
+    """[리뷰 P3] fallback 모델이 응답한 뒤 실패하면 실제 모델이 기록돼야 한다."""
+    meta, cands, evid = tankday
+    v = judge(meta, cands, evid, client=FakeClient(ClaudeResult(None, "claude-opus-4-8", "max_tokens")))
+    assert v.model == "claude-opus-4-8"
+
+
+def test_accepts_detect_and_retrieve_field_names(tankday):
+    """③(description/sources)와 ④식(desc/source/items) 이름을 모두 받는다."""
+    a = parse_candidates({"request_id": "r", "candidates": [{"id": "c1", "description": "x", "sources": ["carbon"]}]})
+    b = parse_candidates({"upload_id": "r", "items": [{"id": "c1", "desc": "x", "source": "carbon"}]})
+    assert a.candidates[0].model_dump() == b.candidates[0].model_dump()
+    assert a.request_id == b.request_id == "r"
+
+
+def test_content_carries_date_text_and_evidence_ids(tankday):
+    meta, cands, evid = tankday
+    text = build_content(meta, parse_candidates(cands), parse_evidence(evid))[-1]["text"]
+    assert "2026-05-18" in text
+    assert "탱크데이" in text
+    for e in evid["evidence"]:
+        assert e["id"] in text
+
+
+def test_schema_is_strict():
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                assert node["additionalProperties"] is False
+                assert set(node["required"]) == set(node["properties"])
+            for v in node.values():
+                walk(v)
+    walk(JUDGE_OUTPUT_SCHEMA)
+
+
+def _resp(blocks, stop_reason="end_turn", model="claude-opus-5-5"):
+    return SimpleNamespace(content=blocks, stop_reason=stop_reason, model=model,
+                           usage=SimpleNamespace(input_tokens=10, output_tokens=5), stop_details=None)
+
+
+def test_to_result_joins_split_text_after_fallback():
+    payload = json.dumps({"findings": [], "approver_summary": "ok"})
+    blocks = [
+        SimpleNamespace(type="text", text=payload[:20]),
+        SimpleNamespace(type="fallback"),
+        SimpleNamespace(type="text", text=payload[20:]),
+    ]
+    r = _to_result(_resp(blocks, model="claude-opus-4-8"))
+    assert r.output == {"findings": [], "approver_summary": "ok"}
+    assert r.fallback_used and r.model == "claude-opus-4-8"
+
+
+def test_to_result_unparseable_json_is_not_an_exception():
+    """[리뷰 P2] JSON 해석 실패도 예외 대신 실패 결과로."""
+    r = _to_result(_resp([SimpleNamespace(type="text", text="{깨진 json")]))
+    assert r.output is None and r.stop_reason == "parse_error"
+
+
+def test_to_result_refusal():
+    resp = _resp([], stop_reason="refusal")
+    resp.stop_details = SimpleNamespace(category="bio")
+    r = _to_result(resp)
+    assert r.output is None and r.refusal_category == "bio"
