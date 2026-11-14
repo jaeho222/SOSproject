@@ -26,7 +26,9 @@ if str(BACKEND) not in sys.path:
 from shared.schemas.verdict import Verdict  # noqa: E402
 
 from s5_judge.clients.claude import ClaudeJudgeClient, JudgeClient  # noqa: E402
-from s5_judge.inputs import JudgeCandidates, JudgeEvidence, parse_candidates, parse_evidence  # noqa: E402
+from s5_judge.inputs import (  # noqa: E402
+    InputFormatError, JudgeCandidates, JudgeEvidence, parse_candidates, parse_evidence,
+)
 from s5_judge.verify import verify  # noqa: E402
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "judge.md"
@@ -143,13 +145,19 @@ def judge(meta: JudgeMeta, candidates: Any, evidence: Any,
     """
     model = getattr(client, "model", None) or "claude-opus-5-5"
     effort = getattr(client, "effort", None) or "medium"
+    # 1) 앞 단계 응답 형식 검사 — 검색 실패를 '근거 0건'으로 읽지 않도록 모델 호출 전에 확인
+    try:
+        cands = parse_candidates(candidates)
+        evid = parse_evidence(evidence)
+    except InputFormatError as e:
+        return _fallback_verdict(meta, model, effort, f"앞 단계 입력 형식 오류: {e}")
+
+    # 2) 모델 호출
     try:
         client = client or ClaudeJudgeClient()
         model, effort = client.model, client.effort
-        cands = parse_candidates(candidates)
-        evid = parse_evidence(evidence)
         result = client.complete(load_system_prompt(), build_content(meta, cands, evid), JUDGE_OUTPUT_SCHEMA)
-    except Exception as e:  # 입력 형식 오류, 이미지 파일 없음, 재시도 소진 후 타임아웃·연결 실패 등
+    except Exception as e:  # 이미지 파일 없음, 키 누락, 재시도 소진 후 타임아웃·연결 실패 등
         return _fallback_verdict(meta, model, effort, f"판결 호출 실패: {type(e).__name__}: {e}")
 
     if result.stop_reason == "refusal":

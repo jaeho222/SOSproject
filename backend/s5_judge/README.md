@@ -15,6 +15,10 @@ verdict = judge(
 
 `judge()`는 어떤 실패에도 예외를 던지지 않는다. 실패하면 `overall="추가 검토 필요"`와 사유(`notes`)를 담은 `Verdict`를 돌려준다.
 
+**앞 단계 응답 형식 검사** (`inputs.py`): 검색 실패를 "근거 0건 → 특이 위험 미발견"으로 읽지 않기 위해 모델 호출 전에 확인한다.
+- ④ 검색: `{"evidence": [...]}` 형식만 받는다. `None`, `{"error": ...}`, `evidence` 키 없음(예: `/retrieve` 응답), 배열 아님 → '추가 검토 필요'. 정상적인 빈 결과 `{"evidence": []}`는 근거 0건.
+- ③ 탐지: `None`은 탐지를 거치지 않은 자료(문구만)로 보고 후보 0개. dict인데 `candidates` 키가 없거나 형식이 틀리면 '추가 검토 필요'.
+
 ## 파일
 
 | 파일 | 역할 |
@@ -25,7 +29,7 @@ verdict = judge(
 | `clients/claude.py` | Opus 5.5 호출. 구조화 출력 + 서버 측 fallback + 거절·잘림·해석 실패 처리 |
 | `prompts/judge.md` | 판결 시스템 프롬프트 |
 | `run_sample.py` | 픽스처를 실제 API로 돌려 보기 (요금 발생) |
-| `tests/` | 단위 테스트 25개 (API 호출 없음) |
+| `tests/` | 단위 테스트 37개 (API 호출 없음) |
 
 ## 정해 둔 규칙
 

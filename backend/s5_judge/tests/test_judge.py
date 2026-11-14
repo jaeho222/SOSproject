@@ -1,8 +1,10 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from s5_judge.clients.claude import ClaudeResult, _to_result
-from s5_judge.inputs import parse_candidates, parse_evidence
+from s5_judge.inputs import InputFormatError, parse_candidates, parse_evidence
 from s5_judge.judge import JUDGE_OUTPUT_SCHEMA, JudgeMeta, build_content, judge
 
 from .conftest import FakeClient
@@ -57,6 +59,50 @@ def test_bad_input_returns_review_verdict():
     v = judge(meta, {"candidates": []}, {"evidence": []}, client=FakeClient(_ok({"findings": []})))
     assert v.overall == "추가 검토 필요"
     assert any("판결 호출 실패" in n for n in v.notes)
+
+
+@pytest.mark.parametrize("bad_evidence", [
+    None,
+    {"error": "retrieval unavailable"},
+    {"lexicon_hits": [], "similar_cases": [], "similar_examples": []},  # /retrieve 응답을 잘못 넘긴 경우
+    {"evidence": "nope"},
+    {"evidence": [{"text": "id와 kind가 없음"}]},
+    "문자열",
+])
+def test_broken_evidence_is_not_treated_as_no_evidence(tankday, bad_evidence):
+    """[리뷰 2차 P2] 검색 실패·잘못된 응답이 '근거 0건 → 특이 위험 미발견'으로 끝나면 안 된다."""
+    meta, cands, _ = tankday
+    client = FakeClient(_ok({"findings": [], "approver_summary": "없음"}))
+    v = judge(meta, cands, bad_evidence, client=client)
+    assert v.overall == "추가 검토 필요"
+    assert any("입력 형식 오류" in n for n in v.notes)
+    assert client.calls == []  # 형식이 틀리면 모델을 부르지 않는다
+
+
+def test_empty_evidence_is_still_valid(clean):
+    meta, cands, evid = clean
+    assert evid == {"evidence": [], "category_vote": {}}
+    v = judge(meta, cands, evid, client=FakeClient(_ok({"findings": [], "approver_summary": "없음"})))
+    assert v.overall == "특이 위험 미발견"
+
+
+@pytest.mark.parametrize("bad_candidates", [
+    {"error": "detect failed"},
+    {"request_id": "r"},  # 후보 목록 키 없음
+    {"candidates": None},
+    {"candidates": ["문자열 후보"]},
+])
+def test_broken_candidates_go_to_review(tankday, bad_candidates):
+    meta, _, evid = tankday
+    v = judge(meta, bad_candidates, evid, client=FakeClient(_ok({"findings": []})))
+    assert v.overall == "추가 검토 필요"
+
+
+def test_no_detect_stage_means_zero_candidates():
+    """문구만 있는 자료는 ③을 거치지 않으므로 None을 후보 0개로 받는다."""
+    assert parse_candidates(None).candidates == []
+    with pytest.raises(InputFormatError):
+        parse_evidence(None)
 
 
 def test_failure_records_actual_model(tankday):

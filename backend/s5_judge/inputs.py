@@ -12,12 +12,30 @@
      "category_vote": {...}}
 
 bbox는 변환하지 않고 ③ 형식 그대로 결재 단계까지 넘긴다. (좌표 변환에서 생기는 어긋남을 막기 위함)
+
+형식 검사: 외부 응답을 읽는 경계라서 필수 키와 타입을 확인한다.
+검색 실패·잘못된 응답을 '근거 0건'으로 읽으면 판결이 '특이 위험 미발견'으로 끝날 수 있기 때문.
+형식이 틀리면 InputFormatError를 던지고, judge()가 '추가 검토 필요'로 바꿔 돌려준다.
 """
 from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class InputFormatError(ValueError):
+    """③·④에서 받은 응답이 약속한 형식이 아님 (검색 실패, 다른 API 응답, 필수 키 누락 등)."""
+
+
+def _as_dict(raw: Any, what: str) -> dict:
+    if hasattr(raw, "model_dump"):
+        raw = raw.model_dump()
+    if not isinstance(raw, dict):
+        raise InputFormatError(f"{what} 응답이 객체(dict)가 아님: {type(raw).__name__}")
+    if "error" in raw:
+        raise InputFormatError(f"{what} 응답에 오류가 있음: {raw['error']}")
+    return raw
 
 
 # ---------------------------------------------------------------------------
@@ -47,16 +65,24 @@ def parse_candidates(raw: Any) -> JudgeCandidates:
     """③ 출력(dict) 또는 이미 만든 JudgeCandidates를 받는다.
 
     필드 이름이 ③·④에서 조금씩 달라서(description/desc, sources/source, candidates/items) 둘 다 받는다.
+    None은 '탐지 단계를 거치지 않음'(문구만 있는 자료)으로 보고 후보 0개로 받는다.
+    dict인데 후보 목록 키가 없거나 배열이 아니면 InputFormatError.
     """
     if isinstance(raw, JudgeCandidates):
         return raw
     if raw is None:
         return JudgeCandidates()
-    if hasattr(raw, "model_dump"):
-        raw = raw.model_dump()
-    items = raw.get("candidates", raw.get("items", [])) or []
+    raw = _as_dict(raw, "③ 탐지")
+    key = "candidates" if "candidates" in raw else "items" if "items" in raw else None
+    if key is None:
+        raise InputFormatError(f"③ 탐지 응답에 'candidates' 키가 없음 (받은 키: {sorted(raw)})")
+    items = raw[key]
+    if not isinstance(items, list):
+        raise InputFormatError(f"③ 탐지 응답의 '{key}'가 배열이 아님: {type(items).__name__}")
     out = []
     for c in items:
+        if not isinstance(c, dict):
+            raise InputFormatError(f"③ 탐지 후보가 객체(dict)가 아님: {type(c).__name__}")
         c = dict(c)
         if "description" not in c and "desc" in c:
             c["description"] = c.pop("desc")
@@ -110,11 +136,23 @@ class JudgeEvidence(BaseModel):
 
 
 def parse_evidence(raw: Any) -> JudgeEvidence:
-    """④ retrieve_json() 출력(dict) 또는 이미 만든 JudgeEvidence를 받는다."""
+    """④ retrieve_json() 출력(dict) 또는 이미 만든 JudgeEvidence를 받는다.
+
+    정상적인 빈 결과 {"evidence": [], ...}만 '근거 0건'으로 받는다.
+    None, 오류 응답, 'evidence' 키가 없는 응답(예: /retrieve의 lexicon_hits 형식)은 InputFormatError.
+    """
     if isinstance(raw, JudgeEvidence):
         return raw
     if raw is None:
-        return JudgeEvidence()
-    if hasattr(raw, "model_dump"):
-        raw = raw.model_dump()
-    return JudgeEvidence(**raw)
+        raise InputFormatError("④ 검색 응답이 없음 (None)")
+    raw = _as_dict(raw, "④ 검색")
+    if "evidence" not in raw:
+        raise InputFormatError(
+            f"④ 검색 응답에 'evidence' 키가 없음 (받은 키: {sorted(raw)}). /evidence(retrieve_json) 응답인지 확인"
+        )
+    if not isinstance(raw["evidence"], list):
+        raise InputFormatError(f"④ 검색 응답의 'evidence'가 배열이 아님: {type(raw['evidence']).__name__}")
+    try:
+        return JudgeEvidence(**raw)
+    except Exception as e:  # 항목 안의 필수 필드(id, kind) 누락 등
+        raise InputFormatError(f"④ 검색 근거 항목 형식 오류: {e}") from e
