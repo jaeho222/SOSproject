@@ -1,0 +1,19 @@
+{
+  "_설명": "문제없는 문구. 헛경고가 나오면 안 되는 사례. candidates는 ③ 탐지 형식(candidates/description/sources), evidence는 ④ retrieve_json() 형식",
+  "meta": {
+    "upload_id": "test-clean",
+    "text": "무더위엔 시원하게! 여름 한정 텀블러 1+1 이벤트",
+    "post_date": "2026-07-10",
+    "channel": "SNS",
+    "target_country": "KR",
+    "image_paths": []
+  },
+  "candidates": {
+    "request_id": "test-clean",
+    "candidates": []
+  },
+  "evidence": {
+    "evidence": [],
+    "category_vote": {}
+  }
+}

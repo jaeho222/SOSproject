@@ -5,3 +5,16 @@ rag_module/index/
 *.pkl
 # 원본 혐오표현 데이터셋
 rag_module/data/raw/
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 비밀 값 — API 키는 절대 커밋 금지
+.env
+
+# 업로드·전처리 결과물
+storage/*
+!storage/.gitkeep
