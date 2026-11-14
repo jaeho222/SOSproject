@@ -123,7 +123,6 @@ function App() {
           <div className="hero-content">
             <h1
               id="hero-title"
-              style={{ transform: 'translateY(-26px)' }}
               aria-label={`${titleLineOne} ${titleLineTwoHighlight}${titleLineTwoRest}`}
             >
               <span aria-hidden="true">
