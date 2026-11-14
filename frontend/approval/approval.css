@@ -248,29 +248,8 @@
 .approval-home svg { width: 16px; height: 16px; }
 .approval-next { display: block; width: fit-content; margin: 14px auto 0; color: var(--apple-text); font-size: 14px; font-weight: 600; }
 
-/* ⑦ 수정안 이미지 (RegeneratePanel.jsx) */
-.regen { margin-top: 36px; }
-.regen-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
-.regen-head h2 { margin: 6px 0 8px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
-.regen-button {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px;
-  border: 0; border-radius: 999px; background: var(--apple-text); color: #000;
-  font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer;
-  transition: transform .4s var(--ease), opacity .3s var(--ease);
-}
-.regen-button:hover:not(:disabled) { transform: scale(1.02); }
-.regen-button:disabled { opacity: .55; cursor: progress; font-variant-numeric: tabular-nums; }
-.regen-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0 18px; }
-.regen-compare figure { margin: 0; display: grid; gap: 8px; justify-items: center; animation: approval-in .7s var(--ease); }
-.regen-compare img { display: block; width: 100%; border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
-.regen-compare figcaption { color: var(--apple-muted); font-size: 13px; }
-.regen-actions { display: flex; align-items: center; gap: 18px; margin-bottom: 12px; }
-.regen-link { color: var(--apple-muted); font-size: 14px; font-weight: 600; }
-.regen-link:hover { color: var(--apple-text); }
 @media (max-width: 600px) {
   .approval-home { top: 12px; left: 12px; }
-  .regen-head { flex-direction: column; align-items: stretch; }
-  .regen-compare { grid-template-columns: 1fr; }
 }
 
 /* ── 2단 배치 + 아래 고정 결재 바 ───────────────────────────── */
@@ -342,3 +321,54 @@
   .approval-overall { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .approval-dock, .approval-more-body { animation: none; } }
+
+/* ⑦ 수정안 (RegeneratePanel.jsx) */
+.regen { margin-top: 32px; }
+.regen h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.regen-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.regen-intro .approval-meta { margin-top: 6px; }
+.regen-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.regen-picker { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .06); }
+.regen-picker button {
+  min-width: 30px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: none;
+  color: var(--apple-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .3s var(--ease), color .3s var(--ease);
+}
+.regen-picker button.is-on { background: rgba(255, 255, 255, .16); color: var(--apple-text); }
+.regen-picker button:disabled { cursor: progress; }
+.regen-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 20px; }
+.regen-compare figure { position: relative; margin: 0; }
+.regen-compare img, .regen-skeleton { display: block; width: 100%; border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+.regen-compare img { animation: approval-in .6s var(--ease); }
+.regen-skeleton {
+  height: 100%; min-height: 220px;
+  background: linear-gradient(100deg, rgba(255,255,255,.04) 30%, rgba(255,255,255,.1) 50%, rgba(255,255,255,.04) 70%) 0 0 / 200% 100%;
+  animation: preview-shimmer 1.4s linear infinite;
+}
+/* 원본 · 수정안 표시는 이미지 왼쪽 위 배지로 */
+.regen-compare figcaption {
+  position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.regen-button {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px;
+  border: 0; border-radius: 999px; background: var(--apple-text); color: #000;
+  font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: transform .4s var(--ease);
+}
+.regen-button:hover { transform: scale(1.02); }
+.regen-next { display: flex; align-items: center; gap: 14px; }
+.regen-next p { margin: 0; color: var(--apple-muted); font-size: 13px; line-height: 1.5; }
+.regen-links { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--apple-muted); font-size: 14px; }
+.regen-links button, .regen-links a {
+  padding: 0; border: 0; background: none; color: var(--apple-muted); font: inherit; font-weight: 600;
+  text-decoration: none; cursor: pointer; transition: color .3s var(--ease);
+}
+.regen-links button:hover:not(:disabled), .regen-links a:hover { color: var(--apple-text); }
+.regen-links button:disabled { cursor: progress; }
+@media (max-width: 600px) {
+  .regen-intro, .regen-next { flex-direction: column; align-items: stretch; }
+  .regen-compare { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .regen-skeleton, .regen-compare img { animation: none; } }
