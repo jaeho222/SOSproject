@@ -46,7 +46,7 @@ def crop(original: Image.Image, bbox: list[int]) -> bytes:
     return buf.getvalue()
 
 
-def recheck(c: Candidate, original: Image.Image, overview_png: bytes, effort: str = "low") -> tuple[Candidate, dict]:
+def recheck(c: Candidate, original: Image.Image, overview_png: bytes, effort: str = "high") -> tuple[Candidate, dict]:
     """후보 하나를 확대 재확인해서 갱신된 후보를 돌려준다."""
     prompt = PROMPT.format(category=c.category.value, description=c.description, text=c.text or "(없음)")
     res, meta = gemini.generate_json(prompt, [overview_png, crop(original, c.bbox)], SCHEMA, effort=effort)
