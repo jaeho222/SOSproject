@@ -1,0 +1,855 @@
+[
+ {
+  "term": "홍어",
+  "categories": [
+   "지역"
+  ],
+  "meaning": "호남(전라도) 출신을 비하하는 은어. 2026년 선관위 홍보 영상 논란의 원인",
+  "variants": [
+   "ㅎㅇ"
+  ],
+  "ambiguous": true,
+  "source": "https://www.khan.co.kr/article/202606041923001",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "노무",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "극우 커뮤니티에서 노무현 전 대통령을 비하할 때 쓰는 은어. 일상어 '노무(勞務)'와 표기가 같음",
+  "variants": [
+   "노무노무"
+  ],
+  "ambiguous": true,
+  "source": "https://www.ytn.co.kr/_ln/0117_202003131609121481",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "집게손",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "엄지와 검지를 집게처럼 모은 손 모양. 일부 커뮤니티에서 남성 비하 상징으로 해석해 광고·홍보 영상 논란이 반복됨",
+  "variants": [
+   "집게손가락",
+   "집게 손가락"
+  ],
+  "ambiguous": true,
+  "source": "https://www.khan.co.kr/article/202105041757011",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "탁 치니 억",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "1987년 박종철 고문치사 사건 당시 경찰이 사인을 은폐하며 낸 발표에서 나온 말. 광고에 쓰면 민주화운동 희생자 조롱으로 읽힘",
+  "variants": [
+   "탁치니억",
+   "책상을 탁 쳤더니 억"
+  ],
+  "ambiguous": false,
+  "source": "https://www.wikitree.co.kr/articles/441810",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "책상에 탁",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "'탁 치니 억' 발표를 연상시키는 표현. 단독으로는 일상 표현이지만 민주화운동 관련 날짜나 '억'과 함께 쓰이면 위험",
+  "variants": [
+   "책상을 탁",
+   "책상 탁"
+  ],
+  "ambiguous": true,
+  "source": "https://weekly.khan.co.kr/article/202605181604001",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "탱크데이",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "2026년 스타벅스 5·18 논란 문구. '탱크'는 5·18 전후 게시 시 계엄군 투입을 연상시킴",
+  "variants": [
+   "탱크 데이",
+   "Tank Day"
+  ],
+  "ambiguous": true,
+  "source": "https://www.ddaily.co.kr/page/view/2026051816444066367",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "625",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "6·25 전쟁을 가리키는 숫자. '침투', '잊지 말자' 같은 표현과 함께 쓰이면 남침을 연상시킴",
+  "variants": [
+   "6·25",
+   "6.25",
+   "625%"
+  ],
+  "ambiguous": true,
+  "source": "https://m.seoul.co.kr/news/2026/06/30/20260630500192",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "중국 스타일 한복",
+  "categories": [
+   "인종/국적"
+  ],
+  "meaning": "중국 전통의상 한푸를 한복으로 부르는 표기. 중국의 한복 기원 주장(한복공정)과 맞물려 문제가 됨",
+  "variants": [
+   "한복 한푸",
+   "한푸 한복"
+  ],
+  "ambiguous": false,
+  "source": "https://www.ajunews.com/view/20251002135610073",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "일본해",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "동해의 일본식 명칭. 한국 대상 홍보물·지도에 쓰이면 영토·역사 논란을 부름",
+  "variants": [
+   "Sea of Japan",
+   "일본해(동해)"
+  ],
+  "ambiguous": false,
+  "source": "https://www.ddaily.co.kr/page/view/2025080717000070139",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "장애 극복",
+  "categories": [
+   "장애"
+  ],
+  "meaning": "장애를 이겨 내야 할 대상으로 보는 표현. 국가인권위원회가 장애에 대한 편견을 조장한다는 취지로 판단함",
+  "variants": [
+   "장애를 극복"
+  ],
+  "ambiguous": true,
+  "source": "https://futurechosun.com/archives/tag/국가인권위원회",
+  "status": "seed",
+  "freq": 0
+ },
+ {
+  "term": "정신병",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 30
+ },
+ {
+  "term": "꼴페미",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 9
+ },
+ {
+  "term": "빨갱이",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 9
+ },
+ {
+  "term": "미친",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 8
+ },
+ {
+  "term": "역겹다",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 8
+ },
+ {
+  "term": "대깨문",
+  "categories": [
+   "정치",
+   "기타혐오"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 8
+ },
+ {
+  "term": "짱깨",
+  "categories": [
+   "인종/국적"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 6
+ },
+ {
+  "term": "정신병이다",
+  "categories": [
+   "성별",
+   "성소수자"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 6
+ },
+ {
+  "term": "메갈",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 6
+ },
+ {
+  "term": "한심하다",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 6
+ },
+ {
+  "term": "국짐당",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 5
+ },
+ {
+  "term": "여혐",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 5
+ },
+ {
+  "term": "빨갱이들",
+  "categories": [
+   "정치",
+   "인종/국적"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 5
+ },
+ {
+  "term": "기레기들",
+  "categories": [
+   "기타혐오",
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 5
+ },
+ {
+  "term": "사이비",
+  "categories": [
+   "종교",
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 5
+ },
+ {
+  "term": "무식한",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "여성혐오",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "남혐",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "사기꾼",
+  "categories": [
+   "인종/국적",
+   "종교"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "국짐",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "사라져라",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "개독",
+  "categories": [
+   "종교"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "기레기",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "좌빨",
+  "categories": [
+   "정치",
+   "인종/국적"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "정신병자들",
+  "categories": [
+   "정치",
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "존나",
+  "categories": [
+   "인종/국적",
+   "종교"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "달레반",
+  "categories": [
+   "인종/국적",
+   "정치"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "썩어빠진",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "문재앙",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "페미",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 4
+ },
+ {
+  "term": "테러리스트",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "페미니즘",
+  "categories": [
+   "정치",
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "일베",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "오또케",
+  "categories": [
+   "성별",
+   "기타혐오"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "사회악이다",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "견찰",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "미친것들",
+  "categories": [
+   "종교",
+   "인종/국적"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "미쳤네",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "한남",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "추방해라",
+  "categories": [
+   "인종/국적",
+   "종교"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "ㅉㅉㅉ",
+  "categories": [
+   "인종/국적",
+   "기타혐오"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "웅앵웅",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "개슬람",
+  "categories": [
+   "종교"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "헬조선",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "정신병자",
+  "categories": [
+   "성별",
+   "성소수자"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "아웃",
+  "categories": [
+   "정치",
+   "인종/국적"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "대깨문들",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "더불어만진당",
+  "categories": [
+   "정치"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "정신차려라",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "정신차리세요",
+  "categories": [
+   "정치",
+   "성소수자"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "쓰레기",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "역겹네",
+  "categories": [
+   "성소수자",
+   "기타혐오"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "개독들",
+  "categories": [
+   "종교"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "정신병이지",
+  "categories": [
+   "성소수자",
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "꺼져",
+  "categories": [
+   "기타혐오",
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "죽였고요",
+  "categories": [
+   "성별"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ },
+ {
+  "term": "개소리",
+  "categories": [
+   "욕설"
+  ],
+  "meaning": "",
+  "variants": [],
+  "ambiguous": true,
+  "source": "kold_v1",
+  "status": "auto",
+  "freq": 3
+ }
+]
