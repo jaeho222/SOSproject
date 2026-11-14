@@ -58,3 +58,4 @@ class Candidates(BaseModel):
     request_id: str
     pages: list[PageScene]
     candidates: list[Candidate]
+    ocr_texts: list[str] = []          # ② OCR 줄 (있으면). ④ 검색·⑤ 판결이 같이 읽는다

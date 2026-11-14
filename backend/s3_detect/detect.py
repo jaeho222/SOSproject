@@ -2,10 +2,11 @@
 
 1. 전체 점검 (Carbon low) 과 한국 특화 점검 (EXAONE, 안 되면 Carbon + 한국 특화 프롬프트) 을 병렬로
 2. 후보 합치기
-3. 작은 디테일이거나 불확실한 후보는 원본에서 잘라 Carbon high 로 재확인 (병렬)
+3. 작은 디테일이거나 불확실한 후보는 원본에서 잘라 Carbon 으로 재확인 (병렬, ZOOM_EFFORT)
 
 실행 (backend 폴더에서):
   python -m s3_detect.detect s3_detect/tests/fixtures/sample_poster.png
+  python -m s3_detect.detect --preprocessed storage/<id>/preprocessed.json   # ② 결과에서
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image
@@ -59,13 +60,47 @@ SCHEMA = {
     "required": ["scene", "texts", "candidates"],
 }
 
+# EXAONE(llama-server)은 스키마를 문법으로 강제한다. 선택 필드로 두면 bbox·text 를 통째로 빼서
+# 합치기가 안 되므로 EXAONE 에서는 필수로 건다 (글자 없는 요소는 text "").
+_BBOX4 = {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 1000}, "minItems": 4, "maxItems": 4}
+EXAONE_SCHEMA = {
+    **SCHEMA,
+    "properties": {
+        **SCHEMA["properties"],
+        "texts": {"type": "array", "items": {
+            "type": "object", "properties": {"text": {"type": "string"}, "bbox": _BBOX4},
+            "required": ["text", "bbox"]}},
+        "candidates": {"type": "array", "items": {
+            **_ITEM, "properties": {**_ITEM["properties"], "bbox": _BBOX4},
+            "required": [*_ITEM["required"], "text", "bbox"]}},
+    },
+}
+
 
 @dataclass
 class DetectPage:
-    """② 전처리 결과 중 탐지에 필요한 것. (Preprocessed 형식이 정해지면 거기서 변환)"""
+    """② 전처리 결과 중 탐지에 필요한 것. ② 출력에서는 from_preprocessed() 로 만든다."""
     original_path: str
     resized_path: str | None = None   # 없으면 여기서 줄임
-    page: int = 0
+    page: int = 0                     # 0부터 (⑤ image_paths 순서와 같음)
+    ocr_lines: list[str] = field(default_factory=list)
+
+
+def from_preprocessed(doc) -> tuple[str, list[DetectPage]]:
+    """② PreprocessedDocument (모델 또는 dict) → (document_id, DetectPage 목록).
+
+    ② page_number 는 1부터라서 0부터로 바꾼다. bbox 는 ③ 형식(0~1000)을 쓰므로 ② 픽셀 좌표는 안 쓴다.
+    """
+    if hasattr(doc, "model_dump"):
+        doc = doc.model_dump()
+    pages = []
+    for p in sorted(doc["pages"], key=lambda x: x["page_number"]):
+        ocr = p.get("ocr") or {}
+        lines = [b.get("text", "") for b in ocr.get("blocks") or []] or (ocr.get("full_text") or "").splitlines()
+        pages.append(DetectPage(original_path=p["original_image"], resized_path=p.get("model_image"),
+                                page=p["page_number"] - 1,
+                                ocr_lines=list(dict.fromkeys(t.strip() for t in lines if t and t.strip()))))
+    return doc["document_id"], pages
 
 
 def _png(img: Image.Image) -> bytes:
@@ -104,11 +139,26 @@ def _to_candidates(res: dict, page: int, source: Source) -> list[Candidate]:
     return out
 
 
+# EXAONE 은 bbox 를 [ymin, xmin, ...] 으로 달라고 해도 [xmin, ymin, ...] 으로 준다 (합성 포스터 실측).
+# 그래서 EXAONE 에는 x 먼저로 요청하고 받은 뒤 ③ 형식(y 먼저)으로 바꾼다.
+_YX_RULE = "bbox 는 [ymin, xmin, ymax, xmax], 0~1000 정수."
+_XY_RULE = "bbox 는 [xmin, ymin, xmax, ymax], 0~1000 정수."
+
+
+def _xy_to_yx(res: dict) -> dict:
+    for it in [*res.get("candidates", []), *res.get("texts", [])]:
+        b = it.get("bbox")
+        if isinstance(b, list) and len(b) == 4:
+            it["bbox"] = [b[1], b[0], b[3], b[2]]
+    return res
+
+
 def _korea_path(png: bytes, use_exaone: bool) -> tuple[dict, dict, Source]:
     prompt = (PROMPTS / "detect_korea.md").read_text(encoding="utf-8")
     if use_exaone:
-        res, meta = exaone.generate_json(prompt, [png], SCHEMA)
-        return res, meta, Source.exaone
+        assert _YX_RULE in prompt, "detect_korea.md 의 bbox 규칙 문장이 바뀜 — _YX_RULE 도 맞출 것"
+        res, meta = exaone.generate_json(prompt.replace(_YX_RULE, _XY_RULE), [png], EXAONE_SCHEMA)
+        return _xy_to_yx(res), meta, Source.exaone
     res, meta = gemini.generate_json(prompt, [png], SCHEMA, effort="low")
     return res, meta, Source.carbon_korea
 
@@ -167,27 +217,42 @@ def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = 
 
 
 def detect(pages: list[DetectPage], request_id: str = "local", **kw) -> tuple[Candidates, list[dict]]:
-    scenes, cands, trace = [], [], []
+    scenes, cands, trace, ocr = [], [], [], []
     for p in pages:
         s, c, t = detect_page(p, **kw)
         scenes.append(s)
         cands += c
         trace += t
-    return Candidates(request_id=request_id, pages=scenes, candidates=cands), trace
+        ocr += p.ocr_lines
+    return Candidates(request_id=request_id, pages=scenes, candidates=cands,
+                      ocr_texts=list(dict.fromkeys(ocr))), trace
+
+
+def detect_document(doc, **kw) -> tuple[Candidates, list[dict]]:
+    """파이프라인 진입점: ② PreprocessedDocument → ③ Candidates."""
+    doc_id, pages = from_preprocessed(doc)
+    return detect(pages, request_id=doc_id, **kw)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="③ 탐지 단독 실행")
-    ap.add_argument("images", nargs="+")
+    ap.add_argument("images", nargs="*", help="이미지 경로 (또는 --preprocessed)")
+    ap.add_argument("--preprocessed", help="② 전처리 결과 JSON (PreprocessedDocument)")
     ap.add_argument("--no-korea", action="store_true", help="한국 특화 경로 끄기")
     ap.add_argument("--no-zoom", action="store_true", help="확대 재확인 끄기")
     ap.add_argument("--zoom-effort", default=ZOOM_EFFORT, choices=["low", "medium", "high"])
     ap.add_argument("--out", help="결과 JSON 저장 경로")
     a = ap.parse_args(argv)
     t0 = time.time()
-    pages = [DetectPage(original_path=p, page=i) for i, p in enumerate(a.images)]
+    if a.preprocessed:
+        doc_id, pages = from_preprocessed(json.loads(Path(a.preprocessed).read_text(encoding="utf-8")))
+    elif a.images:
+        doc_id, pages = "local", [DetectPage(original_path=p, page=i) for i, p in enumerate(a.images)]
+    else:
+        ap.error("이미지 경로나 --preprocessed 중 하나는 필요")
     log = lambda *x: print(*x, file=sys.stderr)
-    cands, trace = detect(pages, korea=not a.no_korea, zoom=not a.no_zoom, zoom_effort=a.zoom_effort, log=log)
+    cands, trace = detect(pages, request_id=doc_id, korea=not a.no_korea, zoom=not a.no_zoom,
+                          zoom_effort=a.zoom_effort, log=log)
     out = {"candidates": json.loads(cands.model_dump_json()), "trace": trace,
            "total_elapsed": round(time.time() - t0, 1)}
     text = json.dumps(out, ensure_ascii=False, indent=2)

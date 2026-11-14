@@ -1,4 +1,4 @@
-"""③ 탐지 — 이주호: 원본 잘라 확대 → Carbon high
+"""③ 탐지 — 이주호: 원본 잘라 확대 → Carbon 재확인
 
 축소본이 아니라 **원본 해상도**에서 잘라야 한다. 줄인 이미지를 확대하면 깨진 픽셀만 커진다.
 """
@@ -46,7 +46,7 @@ def crop(original: Image.Image, bbox: list[int]) -> bytes:
     return buf.getvalue()
 
 
-def recheck(c: Candidate, original: Image.Image, overview_png: bytes, effort: str = "high") -> tuple[Candidate, dict]:
+def recheck(c: Candidate, original: Image.Image, overview_png: bytes, effort: str = "low") -> tuple[Candidate, dict]:
     """후보 하나를 확대 재확인해서 갱신된 후보를 돌려준다."""
     prompt = PROMPT.format(category=c.category.value, description=c.description, text=c.text or "(없음)")
     res, meta = gemini.generate_json(prompt, [overview_png, crop(original, c.bbox)], SCHEMA, effort=effort)
