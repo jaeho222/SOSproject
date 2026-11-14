@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.s1_input.analyze import router as analyze_router
 from backend.s1_input.api import router as input_router
 
 
@@ -14,6 +15,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(input_router)
+app.include_router(analyze_router)
 
 
 @app.get("/health")
