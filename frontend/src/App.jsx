@@ -52,6 +52,8 @@ function App() {
   const [preview, setPreview] = useState("");
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const uploadRequestRef = useRef(0);
   const [typedChars, setTypedChars] = useState(0);
 
   useEffect(() => {
@@ -80,33 +82,71 @@ function App() {
   const acceptFile = (nextFile) => {
     setNotice("");
     if (!nextFile) return;
+    const fileExtension = nextFile.name
+      .slice(nextFile.name.lastIndexOf("."))
+      .toLowerCase();
+    const supportedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+      "application/pdf",
+    ];
+    const supportedExtensions = [
+      ".jpg",
+      ".jpeg",
+      ".png",
+      ".webp",
+      ".heic",
+      ".heif",
+      ".pdf",
+    ];
     if (
-      ![
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-        "application/pdf",
-      ].includes(nextFile.type)
+      !supportedTypes.includes(nextFile.type) &&
+      !supportedExtensions.includes(fileExtension)
     ) {
-      setNotice("JPG, PNG, WEBP 이미지 또는 PDF 파일을 선택해 주세요.");
+      setNotice("PNG, JPG, WEBP, HEIC, HEIF 이미지 또는 PDF 파일을 선택해 주세요.");
       return;
     }
     if (nextFile.size > 20 * 1024 * 1024) {
       setNotice("파일은 20MB 이하로 업로드해 주세요.");
       return;
     }
+    uploadRequestRef.current += 1;
+    setUploading(false);
     setFile(nextFile);
     setPreview(URL.createObjectURL(nextFile));
   };
 
-  const inspectImage = () => {
+  const inspectImage = async () => {
     if (!file) {
       inputRef.current?.click();
       return;
     }
-    setNotice(
-      "파일이 준비되었습니다. 분석 서버 연결 후 검토 결과를 확인할 수 있습니다.",
-    );
+
+    const requestId = ++uploadRequestRef.current;
+    setUploading(true);
+    setNotice("");
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const response = await fetch(`${apiBaseUrl}/upload`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error("upload_failed");
+      if (uploadRequestRef.current === requestId) setNotice("업로드 성공");
+    } catch {
+      if (uploadRequestRef.current === requestId) {
+        setNotice("업로드에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.");
+      }
+    } finally {
+      if (uploadRequestRef.current === requestId) setUploading(false);
+    }
   };
 
   return (
@@ -195,12 +235,12 @@ function App() {
               >
                 {preview ? (
                   <div className="preview-wrap">
-                    {file?.type === "application/pdf" ? (
-                      <div className="pdf-preview" aria-label="PDF 파일">
-                        <span>PDF</span>
-                      </div>
-                    ) : (
+                    {file && /\.(jpe?g|png|webp)$/i.test(file.name) ? (
                       <img src={preview} alt="검사할 이미지 미리보기" />
+                    ) : (
+                      <div className="pdf-preview" aria-label="파일 형식">
+                        <span>{file?.name.split(".").pop().toUpperCase()}</span>
+                      </div>
                     )}
                     <div className="preview-name">{file?.name}</div>
                     <button
@@ -208,6 +248,8 @@ function App() {
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
+                        uploadRequestRef.current += 1;
+                        setUploading(false);
                         setFile(null);
                         setPreview("");
                         setNotice("");
@@ -233,13 +275,13 @@ function App() {
                     >
                       파일에서 선택
                     </button>
-                    <small>JPG, PNG, WEBP, PDF · 최대 20MB</small>
+                    <small>PNG, JPG, WEBP, HEIC, HEIF, PDF · 최대 20MB</small>
                   </>
                 )}
                 <input
                   ref={inputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
                   onChange={(event) => acceptFile(event.target.files?.[0])}
                   hidden
                 />
@@ -248,12 +290,20 @@ function App() {
                 className="inspect-button"
                 type="button"
                 onClick={inspectImage}
+                disabled={uploading}
               >
                 <span aria-hidden="true">✧</span>{" "}
-                {file ? "이미지 검사하기" : "이미지를 선택하고 검사하기"}
+                {uploading
+                  ? "업로드 중..."
+                  : file
+                    ? "이미지 검사하기"
+                    : "이미지를 선택하고 검사하기"}
               </button>
               {notice && (
-                <p className="upload-notice" role="status">
+                <p
+                  className={`upload-notice${notice === "업로드 성공" ? " is-success" : ""}`}
+                  role="status"
+                >
                   {notice}
                 </p>
               )}
