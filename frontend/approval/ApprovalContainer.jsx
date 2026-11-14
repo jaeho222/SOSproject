@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import ApprovalPage from './ApprovalPage.jsx'
+import { API_BASE as SERVER_BASE } from '../src/api.js'
 
-const API_BASE = '/api'
+const API_BASE = `${SERVER_BASE}/api`
 
 export default function ApprovalContainer() {
   const [approval, setApproval] = useState(null)
