@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import UploadPreview from './UploadPreview.jsx'
+import RegeneratePanel from './RegeneratePanel.jsx'
 import './approval.css'
 
 // ⑤ Verdict와 ⑥ approvals 테이블을 결합한 테스트 데이터
@@ -120,6 +121,12 @@ export default function ApprovalPage({
 
   return (
     <main className="approval-page">
+      <a className="approval-home" href="/">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none">
+          <path d="M10 3 5 8l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        처음으로
+      </a>
       <a className="approval-logo" href="/" aria-label="SOS 첫 화면으로">
         <img src="/logo.png" alt="SOS" />
       </a>
@@ -249,6 +256,10 @@ export default function ApprovalPage({
           )}
         </section>
 
+        {approval.id && verdict.upload_id && (
+          <RegeneratePanel approvalId={approval.id} documentId={verdict.upload_id} findings={findings} />
+        )}
+
         <section className="approval-panel approval-decision">
           <h2>최종 결재</h2>
           <p>AI 결과를 참고하여 사람이 최종 판단합니다.</p>
@@ -295,6 +306,7 @@ export default function ApprovalPage({
               {message}
             </p>
           )}
+          {!isPending && <a className="approval-next" href="/">새 이미지 검사하기</a>}
         </section>
       </div>
     </main>

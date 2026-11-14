@@ -28,6 +28,11 @@ try:
 except ImportError as exc:
     logging.getLogger(__name__).warning("⑥ 결재 API 비활성: %s", exc)
 
+# ⑦ 수정안 이미지 (/api/approvals/{id}/regenerations …). openai 는 실제로 만들 때만 불러온다.
+from backend.s7_regenerate.api import router as regenerate_router  # noqa: E402
+
+app.include_router(regenerate_router)
+
 
 @app.get("/health")
 def health() -> dict[str, bool]:
