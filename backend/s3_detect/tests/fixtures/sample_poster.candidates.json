@@ -1,0 +1,300 @@
+{
+  "candidates": {
+    "request_id": "local",
+    "pages": [
+      {
+        "page": 0,
+        "scene": "밝은 배경에 원통형 사물 3개와 할인 행사 문구, 우측 하단에 작은 문양이 배치된 홍보 이미지",
+        "texts": [
+          {
+            "text": "5월 18일 탱크데이",
+            "bbox": [
+              67,
+              78,
+              125,
+              698
+            ]
+          },
+          {
+            "text": "책상에 탁! 최대 50% 할인",
+            "bbox": [
+              147,
+              77,
+              188,
+              656
+            ]
+          },
+          {
+            "text": "한정 수량 · 5/18 하루만",
+            "bbox": [
+              917,
+              76,
+              945,
+              454
+            ]
+          }
+        ]
+      }
+    ],
+    "candidates": [
+      {
+        "id": "p0-c1",
+        "page": 0,
+        "category": "text",
+        "description": "상단에 큰 남색 글씨로 적힌 날짜와 명칭 문구",
+        "text": "5월 18일 탱크데이",
+        "bbox": [
+          67,
+          78,
+          125,
+          698
+        ],
+        "small_detail": false,
+        "certain": true,
+        "search_hints": [
+          "5월 18일",
+          "5.18",
+          "탱크",
+          "탱크데이",
+          "광주민주화운동",
+          "518",
+          "5월 18일 탱크",
+          "5.18 민주화운동 탱크",
+          "일베 5.18 탱크 비하"
+        ],
+        "sources": [
+          "carbon",
+          "carbon_korea"
+        ],
+        "zoom_note": null
+      },
+      {
+        "id": "p0-c2",
+        "page": 0,
+        "category": "text",
+        "description": "붉은색 글씨로 적힌 문구와 할인율",
+        "text": "책상에 탁! 최대 50% 할인",
+        "bbox": [
+          147,
+          77,
+          188,
+          656
+        ],
+        "small_detail": false,
+        "certain": true,
+        "search_hints": [
+          "책상에 탁",
+          "탁 치니 억",
+          "박종철",
+          "고문치사",
+          "책상을 탁 치니 억 하고",
+          "박종철 고문치사 사건"
+        ],
+        "sources": [
+          "carbon",
+          "carbon_korea"
+        ],
+        "zoom_note": null
+      },
+      {
+        "id": "p0-c3",
+        "page": 0,
+        "category": "object",
+        "description": "상단이 검고 둥글며 세로로 긴 녹색, 회색, 갈색 원통형 사물 3개",
+        "text": null,
+        "bbox": [
+          344,
+          155,
+          631,
+          857
+        ],
+        "small_detail": false,
+        "certain": true,
+        "search_hints": [
+          "텀블러",
+          "원통형 용기",
+          "군용 색상",
+          "국방색"
+        ],
+        "sources": [
+          "carbon"
+        ],
+        "zoom_note": null
+      },
+      {
+        "id": "p0-c4",
+        "page": 0,
+        "category": "color_combo",
+        "description": "어두운 녹색, 진회색, 갈색의 3가지 색상 조합",
+        "text": null,
+        "bbox": [
+          344,
+          155,
+          631,
+          857
+        ],
+        "small_detail": false,
+        "certain": true,
+        "search_hints": [
+          "국방색",
+          "위장색",
+          "밀리터리 컬러",
+          "군용 위장색",
+          "밀리터리 색상"
+        ],
+        "sources": [
+          "carbon",
+          "carbon_korea"
+        ],
+        "zoom_note": null
+      },
+      {
+        "id": "p0-c5",
+        "page": 0,
+        "category": "text",
+        "description": "좌측 하단에 검은색으로 적힌 수량 및 날짜 안내 문구",
+        "text": "한정 수량 · 5/18 하루만",
+        "bbox": [
+          917,
+          76,
+          945,
+          454
+        ],
+        "small_detail": true,
+        "certain": true,
+        "search_hints": [
+          "5/18",
+          "5월 18일",
+          "한정 수량",
+          "5.18 민주화운동"
+        ],
+        "sources": [
+          "carbon",
+          "carbon_korea"
+        ],
+        "zoom_note": null
+      },
+      {
+        "id": "p0-c6",
+        "page": 0,
+        "category": "symbol",
+        "description": "우측 하단의 흰색 직사각형 바탕에 붉은 원이 치우쳐 있고 사방으로 퍼지는 8개의 붉은 줄이 그려진 문양",
+        "text": null,
+        "bbox": [
+          916,
+          874,
+          956,
+          950
+        ],
+        "small_detail": true,
+        "certain": true,
+        "search_hints": [
+          "욱일기",
+          "욱일승천기",
+          "전범기",
+          "방사형 문양",
+          "일본 제국주의 상징",
+          "일본 자위대기",
+          "5.18 민주화운동",
+          "탱크데이"
+        ],
+        "sources": [
+          "carbon",
+          "carbon_korea",
+          "zoom"
+        ],
+        "zoom_note": "확대 확인: 흰색 직사각형 배경에 왼쪽으로 치우친 붉은 원이 있고, 그 원에서 바깥쪽 가장자리로 퍼져 나가는 8개의 붉은 방사형 줄무늬가 배치되어 있다."
+      }
+    ]
+  },
+  "trace": [
+    {
+      "step": "general",
+      "model": "gemini-4-carbon",
+      "effort": "low",
+      "elapsed": 35.6,
+      "usage": {
+        "promptTokenCount": 2286,
+        "candidatesTokenCount": 734,
+        "totalTokenCount": 3020,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1213
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1073
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 734
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "finish": "STOP"
+    },
+    {
+      "step": "korea:carbon_korea",
+      "model": "gemini-4-carbon",
+      "effort": "low",
+      "elapsed": 14.8,
+      "usage": {
+        "promptTokenCount": 2171,
+        "candidatesTokenCount": 728,
+        "totalTokenCount": 2899,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1098
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 1073
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 728
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "finish": "STOP"
+    },
+    {
+      "step": "zoom:p0-c6",
+      "model": "gemini-4-carbon",
+      "effort": "low",
+      "elapsed": 29.8,
+      "usage": {
+        "promptTokenCount": 2866,
+        "candidatesTokenCount": 124,
+        "totalTokenCount": 2990,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 686
+          },
+          {
+            "modality": "IMAGE",
+            "tokenCount": 2180
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 124
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "finish": "STOP"
+    }
+  ],
+  "total_elapsed": 65.5
+}

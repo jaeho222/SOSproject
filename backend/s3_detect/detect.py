@@ -1,1 +1,202 @@
-"""③ 탐지 — 이주호: Carbon · EXAONE 병렬"""
+"""③ 탐지 — 이주호: Carbon · EXAONE 병렬
+
+1. 전체 점검 (Carbon low) 과 한국 특화 점검 (EXAONE, 안 되면 Carbon + 한국 특화 프롬프트) 을 병렬로
+2. 후보 합치기
+3. 작은 디테일이거나 불확실한 후보는 원본에서 잘라 Carbon high 로 재확인 (병렬)
+
+실행 (backend 폴더에서):
+  python -m s3_detect.detect s3_detect/tests/fixtures/sample_poster.png
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+from PIL import Image
+
+from shared.schemas.candidates import Candidate, Candidates, Category, PageScene, Source, TextItem
+
+from .clients import exaone, gemini
+from .merge import merge
+from .zoom import recheck
+
+PROMPTS = Path(__file__).parent / "prompts"
+RESIZE_MAX = 1536      # 모델 입력용 축소본 긴 변 (px)
+MAX_ZOOM = 6           # 한 쪽에서 확대 재확인할 최대 후보 수
+# 확대 재확인 effort. 합성 포스터 깃발(줄 8개) 기준 low 13s · medium 47s · high 117~179s 로 셋 다 정답.
+# 실제 사례(계급장 등)로 비교한 뒤 확정.
+ZOOM_EFFORT = "low"
+
+_ITEM = {
+    "type": "object",
+    "properties": {
+        "category": {"type": "string", "enum": [c.value for c in Category]},
+        "description": {"type": "string"},
+        "text": {"type": "string"},
+        "bbox": {"type": "array", "items": {"type": "integer"}},
+        "small_detail": {"type": "boolean"},
+        "certain": {"type": "boolean"},
+        "search_hints": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["category", "description", "small_detail", "certain", "search_hints"],
+}
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "scene": {"type": "string"},
+        "texts": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}, "bbox": {"type": "array", "items": {"type": "integer"}}},
+            "required": ["text"]}},
+        "candidates": {"type": "array", "items": _ITEM},
+    },
+    "required": ["scene", "texts", "candidates"],
+}
+
+
+@dataclass
+class DetectPage:
+    """② 전처리 결과 중 탐지에 필요한 것. (Preprocessed 형식이 정해지면 거기서 변환)"""
+    original_path: str
+    resized_path: str | None = None   # 없으면 여기서 줄임
+    page: int = 0
+
+
+def _png(img: Image.Image) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _resized(page: DetectPage, original: Image.Image) -> bytes:
+    if page.resized_path:
+        return Path(page.resized_path).read_bytes()
+    img = original.copy()
+    img.thumbnail((RESIZE_MAX, RESIZE_MAX), Image.LANCZOS)
+    return _png(img)
+
+
+def _bbox(v) -> list[int] | None:
+    if isinstance(v, list) and len(v) == 4 and all(isinstance(x, (int, float)) for x in v):
+        b = [int(min(1000, max(0, x))) for x in v]
+        return b if b[2] > b[0] and b[3] > b[1] else None
+    return None
+
+
+def _to_candidates(res: dict, page: int, source: Source) -> list[Candidate]:
+    out = []
+    for i, it in enumerate(res.get("candidates", [])):
+        try:
+            cat = Category(it.get("category", "other"))
+        except ValueError:
+            cat = Category.other
+        out.append(Candidate(id=f"{source.value}-{i}", page=page, category=cat,
+                             description=it.get("description", "").strip(),
+                             text=(it.get("text") or "").strip() or None, bbox=_bbox(it.get("bbox")),
+                             small_detail=bool(it.get("small_detail")), certain=bool(it.get("certain")),
+                             search_hints=[h for h in it.get("search_hints", []) if h], sources=[source]))
+    return out
+
+
+def _korea_path(png: bytes, use_exaone: bool) -> tuple[dict, dict, Source]:
+    prompt = (PROMPTS / "detect_korea.md").read_text(encoding="utf-8")
+    if use_exaone:
+        res, meta = exaone.generate_json(prompt, [png], SCHEMA)
+        return res, meta, Source.exaone
+    res, meta = gemini.generate_json(prompt, [png], SCHEMA, effort="low")
+    return res, meta, Source.carbon_korea
+
+
+def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = True,
+                zoom: bool = True, zoom_effort: str = ZOOM_EFFORT,
+                log=print) -> tuple[PageScene, list[Candidate], list[dict]]:
+    original = Image.open(page.original_path).convert("RGB")
+    png = _resized(page, original)
+    if use_exaone is None:
+        use_exaone = korea and exaone.available()
+    trace = []
+
+    general_prompt = (PROMPTS / "detect_general.md").read_text(encoding="utf-8")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_gen = pool.submit(gemini.generate_json, general_prompt, [png], SCHEMA, "low")
+        f_kor = pool.submit(_korea_path, png, use_exaone) if korea else None
+        gen_res, gen_meta = f_gen.result()
+        trace.append({"step": "general", **gen_meta})
+        log(f"  전체 점검: 후보 {len(gen_res.get('candidates', []))}개 ({gen_meta['elapsed']}s)")
+        groups = [_to_candidates(gen_res, page.page, Source.carbon)]
+        if f_kor:
+            try:
+                kor_res, kor_meta, src = f_kor.result()
+                trace.append({"step": f"korea:{src.value}", **kor_meta})
+                log(f"  한국 특화({src.value}): 후보 {len(kor_res.get('candidates', []))}개 ({kor_meta['elapsed']}s)")
+                groups.append(_to_candidates(kor_res, page.page, src))
+            except Exception as e:  # 한국 특화 경로가 죽어도 전체 점검 결과는 살린다
+                trace.append({"step": "korea", "error": str(e)})
+                log(f"  한국 특화 실패: {e}")
+
+    merged = merge(groups)
+    for i, c in enumerate(merged, 1):
+        c.id = f"p{page.page}-c{i}"
+
+    if zoom:
+        # 글자는 OCR·전체 점검이 이미 읽으므로 확대하지 않는다 (모양이 뜻을 바꾸는 요소만)
+        targets = [c for c in merged if c.bbox and c.category != Category.text
+                   and (c.small_detail or not c.certain)][:MAX_ZOOM]
+        if targets:
+            with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+                futs = {c.id: pool.submit(recheck, c, original, png, zoom_effort) for c in targets}
+            for i, c in enumerate(merged):
+                if c.id in futs:
+                    try:
+                        merged[i], meta = futs[c.id].result()
+                        trace.append({"step": f"zoom:{c.id}", **meta})
+                    except Exception as e:
+                        trace.append({"step": f"zoom:{c.id}", "error": str(e)})
+            log(f"  확대 재확인: {len(targets)}개")
+
+    scene = PageScene(page=page.page, scene=gen_res.get("scene", ""),
+                      texts=[TextItem(text=t["text"], bbox=_bbox(t.get("bbox")))
+                             for t in gen_res.get("texts", []) if t.get("text")])
+    return scene, merged, trace
+
+
+def detect(pages: list[DetectPage], request_id: str = "local", **kw) -> tuple[Candidates, list[dict]]:
+    scenes, cands, trace = [], [], []
+    for p in pages:
+        s, c, t = detect_page(p, **kw)
+        scenes.append(s)
+        cands += c
+        trace += t
+    return Candidates(request_id=request_id, pages=scenes, candidates=cands), trace
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="③ 탐지 단독 실행")
+    ap.add_argument("images", nargs="+")
+    ap.add_argument("--no-korea", action="store_true", help="한국 특화 경로 끄기")
+    ap.add_argument("--no-zoom", action="store_true", help="확대 재확인 끄기")
+    ap.add_argument("--zoom-effort", default=ZOOM_EFFORT, choices=["low", "medium", "high"])
+    ap.add_argument("--out", help="결과 JSON 저장 경로")
+    a = ap.parse_args(argv)
+    t0 = time.time()
+    pages = [DetectPage(original_path=p, page=i) for i, p in enumerate(a.images)]
+    log = lambda *x: print(*x, file=sys.stderr)
+    cands, trace = detect(pages, korea=not a.no_korea, zoom=not a.no_zoom, zoom_effort=a.zoom_effort, log=log)
+    out = {"candidates": json.loads(cands.model_dump_json()), "trace": trace,
+           "total_elapsed": round(time.time() - t0, 1)}
+    text = json.dumps(out, ensure_ascii=False, indent=2)
+    if a.out:
+        Path(a.out).write_text(text, encoding="utf-8")
+        log(f"저장: {a.out}")
+    else:
+        print(text)
+
+
+if __name__ == "__main__":
+    main()
