@@ -80,15 +80,31 @@ function App() {
   const acceptFile = (nextFile) => {
     setNotice("");
     if (!nextFile) return;
+    const fileExtension = nextFile.name
+      .slice(nextFile.name.lastIndexOf("."))
+      .toLowerCase();
+    const supportedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/heif",
+      "application/pdf",
+    ];
+    const supportedExtensions = [
+      ".jpg",
+      ".jpeg",
+      ".png",
+      ".webp",
+      ".heic",
+      ".heif",
+      ".pdf",
+    ];
     if (
-      ![
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-        "application/pdf",
-      ].includes(nextFile.type)
+      !supportedTypes.includes(nextFile.type) &&
+      !supportedExtensions.includes(fileExtension)
     ) {
-      setNotice("JPG, PNG, WEBP 이미지 또는 PDF 파일을 선택해 주세요.");
+      setNotice("PNG, JPG, WEBP, HEIC, HEIF 이미지 또는 PDF 파일을 선택해 주세요.");
       return;
     }
     if (nextFile.size > 20 * 1024 * 1024) {
@@ -195,12 +211,12 @@ function App() {
               >
                 {preview ? (
                   <div className="preview-wrap">
-                    {file?.type === "application/pdf" ? (
-                      <div className="pdf-preview" aria-label="PDF 파일">
-                        <span>PDF</span>
-                      </div>
-                    ) : (
+                    {file && /\.(jpe?g|png|webp)$/i.test(file.name) ? (
                       <img src={preview} alt="검사할 이미지 미리보기" />
+                    ) : (
+                      <div className="pdf-preview" aria-label="파일 형식">
+                        <span>{file?.name.split(".").pop().toUpperCase()}</span>
+                      </div>
                     )}
                     <div className="preview-name">{file?.name}</div>
                     <button
@@ -233,13 +249,13 @@ function App() {
                     >
                       파일에서 선택
                     </button>
-                    <small>JPG, PNG, WEBP, PDF · 최대 20MB</small>
+                    <small>PNG, JPG, WEBP, HEIC, HEIF, PDF · 최대 20MB</small>
                   </>
                 )}
                 <input
                   ref={inputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
                   onChange={(event) => acceptFile(event.target.files?.[0])}
                   hidden
                 />
