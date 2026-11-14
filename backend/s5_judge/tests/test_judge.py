@@ -165,6 +165,20 @@ def test_content_carries_date_text_and_evidence_ids(tankday):
         assert e["id"] in text
 
 
+def test_search_hints_not_sent_to_judge(tankday):
+    """[PR #5 승인 리뷰] ③의 search_hints는 ④ 검색용이라 판결 프롬프트에 들어가면 안 된다."""
+    meta, _, evid = tankday
+    cands = parse_candidates({"candidates": [{
+        "id": "c1", "description": "녹색 차량 형태 그림", "sources": ["carbon"],
+        "search_hints": ["광주민주화운동", "탱크데이"], "internal_score": 0.3,
+    }]})
+    text = build_content(JudgeMeta(upload_id="x"), cands, parse_evidence(evid))[-1]["text"]
+    cand_block = text.split("<탐지_후보>")[1].split("</탐지_후보>")[0]
+    assert "녹색 차량 형태 그림" in cand_block
+    for leaked in ("search_hints", "광주민주화운동", "internal_score"):
+        assert leaked not in cand_block
+
+
 def test_schema_is_strict():
     def walk(node):
         if isinstance(node, dict):
