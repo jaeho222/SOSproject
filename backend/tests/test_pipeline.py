@@ -208,3 +208,114 @@ def test_analyze_approval_failure_keeps_verdict(client, monkeypatch):
 def test_approval_routes_are_mounted():
     paths = set(TestClient(app).get("/openapi.json").json()["paths"])
     assert {"/upload", "/analyze", "/health", "/api/approvals", "/api/approvals/{approval_id}"} <= paths
+
+
+# ---------------------------------------------------------------- 보지 못한 부분이 있을 때 '미발견'으로 끝내지 않기
+
+def _no_risk_judge(meta, candidates, evidence, client=None):
+    return _verdict(meta.upload_id, overall="특이 위험 미발견")
+
+
+def test_retrieve_failure_blocks_no_risk_verdict(tmp_path, calls, monkeypatch):
+    monkeypatch.setattr(pipeline, "retrieve", lambda p: {"evidence": [], "category_vote": {},
+                                                         "warnings": ["검색 인덱스 로드 실패: FileNotFoundError"]})
+    monkeypatch.setattr(pipeline, "judge", _no_risk_judge)
+
+    v = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)["verdict"]
+
+    assert v["overall"] == "추가 검토 필요"
+    assert any("검색 인덱스 로드 실패" in n for n in v["notes"])     # ⑥ 스냅샷에도 남는다
+
+
+def test_supabase_fallback_alone_keeps_verdict(tmp_path, calls, monkeypatch):
+    """Supabase 반영만 실패하면 로컬 항목으로 검색은 했으므로 판정을 바꾸지 않는다."""
+    monkeypatch.setattr(pipeline, "retrieve", lambda p: {"evidence": [], "category_vote": {},
+                                                         "warnings": ["Supabase 반영 실패, 로컬 항목으로 진행: X"]})
+    monkeypatch.setattr(pipeline, "judge", _no_risk_judge)
+
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)
+
+    assert res["verdict"]["overall"] == "특이 위험 미발견"
+    assert res["warnings"] == ["④ Supabase 반영 실패, 로컬 항목으로 진행: X"]
+
+
+def test_partial_detect_failure_is_surfaced_and_blocks_no_risk(tmp_path, calls, monkeypatch):
+    """전체 점검이 타임아웃, 한국 특화만 성공(후보 0개) — 오류가 trace 에만 있으면 응답에서 사라진다."""
+    def detect(doc, **kw):
+        c = _cands()
+        c.candidates = []
+        return c, [{"step": "general", "error": "ReadTimeout"}, {"step": "korea:carbon_korea", "elapsed": 20}]
+    monkeypatch.setattr(pipeline, "detect_document", detect)
+    monkeypatch.setattr(pipeline, "judge", _no_risk_judge)
+
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)
+
+    assert res["verdict"]["overall"] == "추가 검토 필요"
+    assert "③ general 경로 실패: ReadTimeout" in res["warnings"]
+
+
+def test_zoom_failure_does_not_change_verdict(tmp_path, calls, monkeypatch):
+    def detect(doc, **kw):
+        return _cands(), [{"step": "general"}, {"step": "zoom:p0-c1", "error": "ReadTimeout"}]
+    monkeypatch.setattr(pipeline, "detect_document", detect)
+    monkeypatch.setattr(pipeline, "judge", _no_risk_judge)
+
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)
+
+    assert res["verdict"]["overall"] == "특이 위험 미발견" and res["warnings"] == []
+
+
+def test_detect_failure_with_real_judge_needs_review(tmp_path, calls, monkeypatch):
+    """⑤ 는 진짜 judge 를 쓴다. 이미지 자료인데 ③ 결과가 없으면 모델을 부르기 전에 '추가 검토 필요'."""
+    import s5_judge.judge as real
+    monkeypatch.setattr(pipeline, "judge", real.judge)
+    monkeypatch.setattr(pipeline, "detect_document",
+                        lambda doc, **kw: (_ for _ in ()).throw(DetectError("0쪽 탐지 실패")))
+
+    class NoCall:
+        model, effort = "fake", "low"
+
+        def complete(self, *a, **k):
+            pytest.fail("③ 결과가 없으면 모델을 부르면 안 됨")
+
+    v = pipeline.run(preprocessed=_doc(tmp_path), judge_client=NoCall(), log_fn=lambda *a: None)["verdict"]
+
+    assert v["overall"] == "추가 검토 필요"
+
+
+def test_retrieve_is_serialized(tmp_path, calls, monkeypatch):
+    """동시 요청에서 ④ 검색이 겹치지 않는다 (전역 검색기 캐시 보호)."""
+    import threading
+    import time as _t
+
+    active, peak, lock = [0], [0], threading.Lock()
+
+    def slow_retrieve(payload):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        _t.sleep(0.05)
+        with lock:
+            active[0] -= 1
+        return {"evidence": [], "category_vote": {}}
+    monkeypatch.setattr(pipeline, "retrieve", slow_retrieve)
+
+    ts = [threading.Thread(target=pipeline.run, kwargs={"preprocessed": _doc(tmp_path), "log_fn": lambda *a: None})
+          for _ in range(4)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+
+    assert peak[0] == 1
+
+
+def test_analyze_rejects_bad_date(client, calls):
+    r = client.post("/analyze", files={"file": ("a.png", _png_bytes(), "image/png")},
+                    data={"post_date": "2026-02-30"})
+    assert r.status_code == 422
+    assert "judge" not in calls
+
+
+def test_analyze_normalizes_date(client, calls):
+    client.post("/analyze", files={"file": ("a.png", _png_bytes(), "image/png")},
+                data={"post_date": " 2026-05-18 "})
+    assert calls["retrieve"]["date"] == "2026-05-18"
