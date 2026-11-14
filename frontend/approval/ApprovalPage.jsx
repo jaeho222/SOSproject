@@ -32,7 +32,7 @@ const sampleApproval = {
         locations: [
           {
             candidate_id: 'candidate-001',
-            page: 1,
+            page: 0,
             bbox: [100, 200, 300, 700],
           },
         ],
@@ -177,7 +177,9 @@ export default function ApprovalPage({
                   {finding.locations?.length ? (
                     finding.locations.map((location, index) => (
                       <p key={`${location.candidate_id}-${index}`}>
-                        {location.page}페이지 · 후보 {location.candidate_id}
+                        {typeof location.page === 'number'
+                            ? `${location.page + 1}페이지`
+                            : '페이지 정보 없음'} · 후보 {location.candidate_id}
                         {location.bbox && ' · 영역 좌표 있음'}
                       </p>
                     ))
