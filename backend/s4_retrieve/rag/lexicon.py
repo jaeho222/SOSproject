@@ -30,14 +30,38 @@ def chosung(s: str) -> str:
     return "".join(out)
 
 
+_NUM_SEP = r"[\s.·ㆍ\-]?"   # 숫자 표현('625')은 '6.25', '6·25', '6 2 5'만 허용
+
+
 def _pattern(term: str) -> re.Pattern:
-    chars = [re.escape(c) for c in term if not c.isspace()]
-    return re.compile(_SEP.join(chars), re.IGNORECASE)
+    chars = [c for c in term if not c.isspace()]
+    if chars and all(c.isdigit() for c in chars):
+        # 숫자만으로 된 표현은 가격·수량('6,250원', '62% 5일', 'S26 25%')에 걸리지 않도록
+        # 앞뒤가 숫자가 아니어야 하고, 사이에는 점·가운뎃점·공백·하이픈 하나만 허용한다
+        return re.compile(r"(?<!\d)" + _NUM_SEP.join(chars) + r"(?!\d)")
+    return re.compile(_SEP.join(re.escape(c) for c in chars), re.IGNORECASE)
+
+
+_WORD = re.compile(r"[가-힣A-Za-z0-9]")
+_EXC_PATH = Path(__file__).resolve().parents[1] / "context_db" / "lexicon_exceptions.json"
+
+
+def _load_exceptions() -> dict[str, list[str]]:
+    try:
+        data = json.loads(_EXC_PATH.read_text(encoding="utf-8"))
+        return {k: list(v) for k, v in data.items() if not k.startswith("_")}
+    except (OSError, ValueError):
+        return {}
+
+
+def _in_word(text: str, s: int, t: int) -> bool:
+    return (s > 0 and bool(_WORD.match(text[s - 1]))) or (t < len(text) and bool(_WORD.match(text[t])))
 
 
 class Lexicon:
     def __init__(self, entries: list[LexEntry]):
         self.entries = entries
+        self.exceptions = _load_exceptions()
         self._compiled = []
         for e in entries:
             forms = [e.term] + [v for v in e.variants if v]
@@ -98,8 +122,20 @@ class Lexicon:
                 key = (e.term, m.start())
                 if key in seen:
                     continue
+                s_, t_ = m.start(), m.end()
+                # 띄어쓰기를 건너 이어진 일치('보존 나만의'→'존나', '노 무료'→'노무')는
+                # 일치 구간이 단어 경계에서 시작하고 끝날 때만 인정한다 ('탱 크 데 이' 같은 우회 표기는 잡힘)
+                if re.search(r"\s", m.group(0)) and _in_word(text, s_, t_):
+                    continue
+                # 평범한 단어 속 우연한 일치('노무사', '한남동', '페미닌')는 제외
+                if self._excepted(e.term, text, s_, t_):
+                    continue
                 seen.add(key)
-                hits.append(self._hit(e, form, m.group(0), m.start(), m.end(), "pattern"))
+                h = self._hit(e, form, m.group(0), s_, t_, "pattern")
+                # 두 글자 표현이 더 긴 단어 안에 붙어 나오면 단정하지 않고 맥락 확인으로 돌린다
+                if len(form.replace(" ", "")) <= 2 and _in_word(text, s_, t_):
+                    h["ambiguous"] = True
+                hits.append(h)
         # 초성 표기: 입력 안에 'ㅎㅇ' 같은 초성 덩어리가 있을 때만
         for m in re.finditer(r"[ㄱ-ㅎ]{2,}", text):
             run = m.group(0)
@@ -132,6 +168,13 @@ class Lexicon:
                 seen.add(e.term)
                 hits.append(self._hit(e, form, " ".join(words), -1, -1, "tokens"))
         return hits
+
+    def _excepted(self, term: str, text: str, s: int, t: int) -> bool:
+        for w in self.exceptions.get(term, []):
+            for m in re.finditer(re.escape(w), text):
+                if m.start() <= s and t <= m.end():
+                    return True
+        return False
 
     @staticmethod
     def _hit(e: LexEntry, form, matched, s, t, how):
