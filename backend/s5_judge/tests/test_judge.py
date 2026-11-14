@@ -169,14 +169,19 @@ def test_search_hints_not_sent_to_judge(tankday):
     """[PR #5 승인 리뷰] ③의 search_hints는 ④ 검색용이라 판결 프롬프트에 들어가면 안 된다."""
     meta, _, evid = tankday
     cands = parse_candidates({"candidates": [{
-        "id": "c1", "description": "녹색 차량 형태 그림", "sources": ["carbon"],
-        "search_hints": ["광주민주화운동", "탱크데이"],
+        "id": "c1", "category": "상징", "description": "녹색 차량 형태 그림", "sources": ["carbon"],
+        "small_detail": True, "certain": False, "zoom_note": "확대해 보니 포신 모양은 없음",
+        "search_hints": ["광주민주화운동", "탱크데이"], "internal_score": 0.3,
     }]})
     text = build_content(JudgeMeta(upload_id="x"), cands, parse_evidence(evid))[-1]["text"]
-    cand_block = text.split("<탐지_후보>")[1].split("</탐지_후보>")[0]
-    assert "녹색 차량 형태 그림" in cand_block
-    for leaked in ("search_hints", "광주민주화운동"):
-        assert leaked not in cand_block
+    cand_block = json.loads(text.split("<탐지_후보>")[1].split("</탐지_후보>")[0])[0]
+    # ③의 관찰 필드는 들어간다
+    assert cand_block["zoom_note"] == "확대해 보니 포신 모양은 없음"
+    assert cand_block["certain"] is False
+    assert cand_block["small_detail"] is True and cand_block["category"] == "상징"
+    # 검색용 힌트와 목록에 없는 필드는 빠진다
+    assert "search_hints" not in cand_block and "internal_score" not in cand_block
+    assert "광주민주화운동" not in json.dumps(cand_block, ensure_ascii=False)
 
 
 def test_schema_is_strict():
