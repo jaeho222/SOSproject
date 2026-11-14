@@ -37,6 +37,11 @@ class STEmbedder(Embedder):
     def __init__(self, model: str = "BAAI/bge-m3", device: str | None = None, batch_size: int = 64):
         from sentence_transformers import SentenceTransformer
         self.model_name = model
+        # 인덱스를 GPU로 빌드해도 CPU 전용 환경에서 열 수 있게, CUDA가 없으면 CPU로 내린다.
+        if device and device.startswith("cuda"):
+            import torch
+            if not torch.cuda.is_available():
+                device = "cpu"
         self.model = SentenceTransformer(model, device=device)
         self.batch_size = batch_size
         # e5 계열은 query:/passage: 접두어가 필요
