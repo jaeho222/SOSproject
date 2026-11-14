@@ -35,7 +35,7 @@ def get_approvals():
         .execute()
     )
 
-    return response.data
+    return response.data if response else None
 
 
 def get_approval(approval_id: str):
