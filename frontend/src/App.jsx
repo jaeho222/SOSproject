@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { API_BASE } from './api.js'
 
 const titleLineOne = "광고 너머의 맥락까지,";
 const titleLineTwoHighlight = "민감 요소";
@@ -53,8 +54,22 @@ function App() {
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [analysis, setAnalysis] = useState(null)
+  const [metadata, setMetadata] = useState({ text: '', post_date: '', channel: '', target_country: 'KR' })
   const uploadRequestRef = useRef(0);
   const [typedChars, setTypedChars] = useState(0);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview)
+    }
+  }, [preview])
+
+  const updateMetadata = (event) => {
+    setMetadata((current) => ({ ...current, [event.target.name]: event.target.value }))
+    setAnalysis(null)
+    setNotice('')
+  }
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -109,12 +124,13 @@ function App() {
       setNotice("PNG, JPG, WEBP, HEIC, HEIF 이미지 또는 PDF 파일을 선택해 주세요.");
       return;
     }
-    if (nextFile.size > 20 * 1024 * 1024) {
-      setNotice("파일은 20MB 이하로 업로드해 주세요.");
+    if (nextFile.size > 25 * 1024 * 1024) {
+      setNotice("파일은 25MB 이하로 업로드해 주세요.");
       return;
     }
     uploadRequestRef.current += 1;
     setUploading(false);
+    setAnalysis(null)
     setFile(nextFile);
     setPreview(URL.createObjectURL(nextFile));
   };
@@ -128,21 +144,32 @@ function App() {
     const requestId = ++uploadRequestRef.current;
     setUploading(true);
     setNotice("");
+    setAnalysis(null)
     const formData = new FormData();
     formData.append("file", file);
+    for (const [name, value] of Object.entries(metadata)) {
+      if (value.trim()) formData.append(name, value.trim())
+    }
 
     try {
-      const apiBaseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
-      const response = await fetch(`${apiBaseUrl}/upload`, {
+      const response = await fetch(`${API_BASE}/analyze`, {
         method: "POST",
         body: formData,
       });
 
-      if (!response.ok) throw new Error("upload_failed");
-      if (uploadRequestRef.current === requestId) setNotice("업로드 성공");
-    } catch {
+      const result = await response.json()
+      if (!response.ok) {
+        throw new Error(typeof result.detail === 'string' ? result.detail : '분석 요청에 실패했습니다.')
+      }
+      if (!result.verdict?.overall || typeof result.verdict?.approver_summary !== 'string') {
+        throw new Error('분석 결과를 받지 못했습니다. 다시 시도해 주세요.')
+      }
+      if (uploadRequestRef.current === requestId) setAnalysis(result)
+    } catch (error) {
       if (uploadRequestRef.current === requestId) {
-        setNotice("업로드에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.");
+        setNotice(error instanceof TypeError || error instanceof SyntaxError
+          ? '분석에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.'
+          : error.message)
       }
     } finally {
       if (uploadRequestRef.current === requestId) setUploading(false);
@@ -253,6 +280,8 @@ function App() {
                         setFile(null);
                         setPreview("");
                         setNotice("");
+                        setAnalysis(null)
+                        if (inputRef.current) inputRef.current.value = ''
                       }}
                     >
                       이미지 제거
@@ -275,7 +304,7 @@ function App() {
                     >
                       파일에서 선택
                     </button>
-                    <small>PNG, JPG, WEBP, HEIC, HEIF, PDF · 최대 20MB</small>
+                    <small>PNG, JPG, WEBP, HEIC, HEIF, PDF · 최대 25MB</small>
                   </>
                 )}
                 <input
@@ -286,26 +315,77 @@ function App() {
                   hidden
                 />
               </div>
-              <button
-                className="inspect-button"
-                type="button"
-                onClick={inspectImage}
-                disabled={uploading}
-              >
-                <span aria-hidden="true">✧</span>{" "}
-                {uploading
-                  ? "업로드 중..."
-                  : file
-                    ? "이미지 검사하기"
-                    : "이미지를 선택하고 검사하기"}
-              </button>
+              <form onSubmit={(event) => { event.preventDefault(); inspectImage() }}>
+                <fieldset className="analysis-fields" disabled={uploading}>
+                  <legend>게시 정보 (선택)</legend>
+                  <label className="analysis-copy">
+                    마케팅 문구
+                    <textarea name="text" value={metadata.text} onChange={updateMetadata} rows={2}
+                      placeholder="이미지와 함께 게시할 문구를 입력하세요." />
+                  </label>
+                  <label>
+                    게시일
+                    <input type="date" name="post_date" value={metadata.post_date} onChange={updateMetadata} />
+                  </label>
+                  <label>
+                    게시 채널
+                    <input name="channel" value={metadata.channel} onChange={updateMetadata} placeholder="예: SNS, 현수막" />
+                  </label>
+                  <label>
+                    대상 국가 코드
+                    <input name="target_country" value={metadata.target_country} onChange={updateMetadata}
+                      maxLength={2} pattern="[A-Za-z]{2}" placeholder="KR" />
+                  </label>
+                </fieldset>
+                <button
+                  className="inspect-button"
+                  type="submit"
+                  disabled={uploading}
+                  aria-busy={uploading}
+                >
+                  <span aria-hidden="true">✧</span>{" "}
+                  {uploading
+                    ? "맥락 분석 중..."
+                    : file
+                      ? "이미지 검사하기"
+                      : "이미지를 선택하고 검사하기"}
+                </button>
+              </form>
+              {uploading && <p className="analysis-progress" role="status">탐지·맥락 검색·판결을 진행하고 있습니다. 약 2~5분 걸릴 수 있습니다.</p>}
               {notice && (
                 <p
-                  className={`upload-notice${notice === "업로드 성공" ? " is-success" : ""}`}
+                  className="upload-notice"
                   role="status"
                 >
                   {notice}
                 </p>
+              )}
+              {analysis && (
+                <section className="analysis-result" aria-label="분석 결과" aria-live="polite">
+                  <h2>{analysis.verdict.overall}</h2>
+                  <p>{analysis.verdict.approver_summary}</p>
+                  {!!analysis.warnings?.length && (
+                    <ul>{analysis.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+                  )}
+                  {analysis.approval_id ? (
+                    <a className="approval-link" href={`/approval?id=${encodeURIComponent(analysis.approval_id)}`}>결재 화면으로 이동</a>
+                  ) : (
+                    <p>결재 등록이 완료되지 않았습니다. 아래 분석 내용을 확인해 주세요.</p>
+                  )}
+                  <details>
+                    <summary>분석 상세 결과</summary>
+                    {(analysis.verdict.findings ?? []).map((finding) => (
+                      <article key={finding.id}>
+                        <h3>{finding.title} · {finding.status}</h3>
+                        <p>{finding.problem}</p>
+                        <p>{finding.explanation}</p>
+                        {finding.suggestion && <p>수정 제안: {finding.suggestion}</p>}
+                        <ul>{(finding.evidence ?? []).map((source) => <li key={source.id}>{source.title}{source.source && ` · ${source.source}`}</li>)}</ul>
+                      </article>
+                    ))}
+                    {(analysis.verdict.notes ?? []).map((note, index) => <p key={index}>{note}</p>)}
+                  </details>
+                </section>
               )}
             </div>
 
