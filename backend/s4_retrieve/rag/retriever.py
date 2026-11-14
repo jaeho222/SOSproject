@@ -208,7 +208,12 @@ class Retriever:
         k_per = int(payload.get("k_cases_per_input", 3))
         min_s = float(payload.get("case_min_score", 0.50))
         margin = float(payload.get("case_margin", 0.10))
-        for ref, t in texts + descs:
+        # OCR가 단어 단위로 잘려 오면 낱말 하나로는 점수가 불안정하므로(예: '탁상'),
+        # 짧은 OCR 조각은 건너뛰고 OCR 전체를 이어 붙인 한 문장으로 검색한다.
+        case_inputs = [(r, t) for r, t in texts
+                       if not r.startswith("ocr_") or len(ocr_lines) == 1 or len(t.replace(" ", "")) >= 6]
+        case_inputs += joined + descs
+        for ref, t in case_inputs:
             hits = [c for c in self.store.search(t, k=k_per, kind="case") if _country_ok(c, country)]
             if not hits:
                 continue
@@ -226,10 +231,11 @@ class Retriever:
                 if any(t in (c.get("extra", {}).get("관련 키워드") or []) for t in seed_terms):
                     add(c["id"], _case_item({**c, "score": 0.6}), "lexicon")
 
-        # 3) 게시일 주변 기념일 사례 — 벡터 점수와 무관하게 날짜가 맞으면 포함
+        # 3) 게시일 주변 기념일 사례 — 문구로 이미 걸린 사례에 날짜가 맞으면 '날짜 일치'로 올린다.
+        #    날짜만 맞고 문구가 무관하면 사례는 붙이지 않는다(기념일 항목은 따로 나간다).
         if post_date:
             for c in self.store.docs:
-                if c["kind"] != "case" or not _country_ok(c, country):
+                if c["kind"] != "case" or not _country_ok(c, country) or c["id"] not in evidence:
                     continue
                 if _date_hit(c.get("extra", {}).get("기념일", ""), post_date, window):
                     add(c["id"], _case_item({**c, "score": 1.0}), "date")
