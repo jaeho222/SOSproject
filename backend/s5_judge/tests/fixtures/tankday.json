@@ -1,5 +1,5 @@
 {
-  "_설명": "문구만 있는 사례. 2026년 스타벅스 '탱크데이'를 본뜬 테스트 입력. evidence는 ④ Retriever.retrieve_json() 출력 형식",
+  "_설명": "문구만 있는 사례. 2026년 스타벅스 '탱크데이'를 본뜬 테스트 입력. candidates는 ③ 탐지 형식(candidates/description/sources), evidence는 ④ retrieve_json() 형식",
   "meta": {
     "upload_id": "test-tankday",
     "text": "5월 한정! 탱크데이 🎉 텀블러 하나면 책상에 탁! 가방에 쏙!",
@@ -9,10 +9,26 @@
     "image_paths": []
   },
   "candidates": {
-    "upload_id": "test-tankday",
-    "items": [
-      {"id": "t1", "source": "text", "desc": "문구 속 표현 '탱크데이'", "text": "탱크데이", "confidence": 0.9},
-      {"id": "t2", "source": "text", "desc": "문구 속 표현 '책상에 탁'", "text": "책상에 탁", "confidence": 0.9}
+    "request_id": "test-tankday",
+    "candidates": [
+      {
+        "id": "t1",
+        "text": "탱크데이",
+        "confidence": 0.9,
+        "description": "문구 속 표현 '탱크데이'",
+        "sources": [
+          "text"
+        ]
+      },
+      {
+        "id": "t2",
+        "text": "책상에 탁",
+        "confidence": 0.9,
+        "description": "문구 속 표현 '책상에 탁'",
+        "sources": [
+          "text"
+        ]
+      }
     ]
   },
   "evidence": {
@@ -20,29 +36,39 @@
       {
         "id": "lex:책상에 탁",
         "kind": "lexicon",
-        "category": ["정치"],
+        "category": [
+          "정치"
+        ],
         "text": "'탁 치니 억' 발표를 연상시키는 표현. 단독으로는 일상 표현이지만 민주화운동 관련 날짜나 '억'과 함께 쓰이면 위험",
         "matched": "책상에 탁",
         "ambiguous": true,
         "source": "",
         "score": 1.0,
-        "matched_from": ["copy"]
+        "matched_from": [
+          "copy"
+        ]
       },
       {
         "id": "lex:탱크데이",
         "kind": "lexicon",
-        "category": ["정치"],
+        "category": [
+          "정치"
+        ],
         "text": "2026년 스타벅스 5·18 논란 문구. '탱크'는 5·18 전후 게시 시 계엄군 투입을 연상시킴",
         "matched": "탱크데이",
         "ambiguous": true,
         "source": "",
         "score": 1.0,
-        "matched_from": ["copy"]
+        "matched_from": [
+          "copy"
+        ]
       },
       {
         "id": "case:starbucks-tankday-2026",
         "kind": "case",
-        "category": ["정치"],
+        "category": [
+          "정치"
+        ],
         "title": "스타벅스코리아 '탱크데이' 텀블러 기획전 논란",
         "element": "5·18 당일에 '탱크'와 '책상에 탁!'을 함께 써서 계엄군 투입과 박종철 고문치사 은폐 발표를 연상시킴",
         "text": "5월 18일에 탱크 시리즈 텀블러 기획전을 열면서 '책상에 탁!' 문구를 썼다. 게시 날짜와 겹쳐 민주화운동을 조롱한다는 비판을 받았다.",
@@ -50,7 +76,10 @@
         "date": "2026-05-18",
         "source": "https://www.ddaily.co.kr/page/view/2026051816444066367",
         "score": 1.0,
-        "matched_from": ["date", "copy"]
+        "matched_from": [
+          "date",
+          "copy"
+        ]
       }
     ],
     "category_vote": {}

@@ -4,7 +4,11 @@
 1. 이미지(축소본 + 확대 조각)와 후보·근거·게시 정보를 한 요청에 담는다
 2. 모델은 구조화 출력(JUDGE_OUTPUT_SCHEMA)으로 판단을 돌려준다
 3. verify.py가 근거 ID를 검사하고 채널 가중을 적용해 Verdict를 만든다
-4. 모델이 거절하거나 출력이 잘리면 '추가 검토 필요'로 돌려준다 (절대 '특이 위험 미발견'으로 넘기지 않음)
+4. 거절·잘림·호출 실패(타임아웃·연결)·출력 해석 실패는 모두 '추가 검토 필요'로 돌려준다
+   (예외를 밖으로 던지지 않고, 절대 '특이 위험 미발견'으로 넘기지 않음)
+
+입력 형식: candidates는 ③ 탐지 출력 dict, evidence는 ④ retrieve_json() 출력 dict를 그대로 넘기면 된다.
+(s5_judge/inputs.py가 ⑤ 내부 형식으로 바꾼다)
 """
 from __future__ import annotations
 
@@ -19,11 +23,10 @@ BACKEND = Path(__file__).resolve().parents[1]
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
-from shared.schemas.candidates import Candidates  # noqa: E402
-from shared.schemas.evidence import Evidence  # noqa: E402
 from shared.schemas.verdict import Verdict  # noqa: E402
 
 from s5_judge.clients.claude import ClaudeJudgeClient, JudgeClient  # noqa: E402
+from s5_judge.inputs import JudgeCandidates, JudgeEvidence, parse_candidates, parse_evidence  # noqa: E402
 from s5_judge.verify import verify  # noqa: E402
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "judge.md"
@@ -86,14 +89,14 @@ def _image_block(path: str) -> dict[str, Any]:
     return {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}}
 
 
-def build_content(meta: JudgeMeta, candidates: Candidates, evidence: Evidence) -> list[dict[str, Any]]:
+def build_content(meta: JudgeMeta, candidates: JudgeCandidates, evidence: JudgeEvidence) -> list[dict[str, Any]]:
     content: list[dict[str, Any]] = []
     for i, path in enumerate(meta.image_paths):
         content.append({"type": "text", "text": f"[페이지 {i} 전체 이미지]"})
         content.append(_image_block(path))
-    for c in candidates.items:
+    for c in candidates.candidates:
         if c.crop_path:
-            content.append({"type": "text", "text": f"[후보 {c.id} 확대 조각]"})
+            content.append({"type": "text", "text": f"[후보 {c.id} 확대 조각 · 페이지 {c.page}]"})
             content.append(_image_block(c.crop_path))
 
     post_info = {
@@ -103,7 +106,7 @@ def build_content(meta: JudgeMeta, candidates: Candidates, evidence: Evidence) -
         "대상 국가": meta.target_country,
         "이미지 OCR": candidates.ocr_texts,
     }
-    cand = [c.model_dump(exclude={"crop_path"}, exclude_none=True) for c in candidates.items]
+    cand = [c.model_dump(exclude={"crop_path"}, exclude_none=True) for c in candidates.candidates]
     evid = [e.model_dump(exclude={"score"}, exclude_none=True) for e in evidence.evidence]
     content.append({
         "type": "text",
@@ -117,41 +120,58 @@ def build_content(meta: JudgeMeta, candidates: Candidates, evidence: Evidence) -
     return content
 
 
-def _fallback_verdict(meta: JudgeMeta, client: JudgeClient, reason: str, refused: bool = False,
+def _fallback_verdict(meta: JudgeMeta, model: str, effort: str, reason: str, refused: bool = False,
                       category: Optional[str] = None) -> Verdict:
     return Verdict(
         upload_id=meta.upload_id,
         overall="추가 검토 필요",
         approver_summary="자동 판결을 완료하지 못했습니다. 담당자가 직접 검토해 주세요.",
         findings=[],
-        model=client.model,
-        effort=client.effort,
+        model=model,
+        effort=effort,
         refused=refused,
         refusal_category=category,
         notes=[reason],
     )
 
 
-def judge(meta: JudgeMeta, candidates: Candidates, evidence: Evidence,
+def judge(meta: JudgeMeta, candidates: Any, evidence: Any,
           client: Optional[JudgeClient] = None) -> Verdict:
-    client = client or ClaudeJudgeClient()
-    result = client.complete(load_system_prompt(), build_content(meta, candidates, evidence), JUDGE_OUTPUT_SCHEMA)
+    """candidates: ③ 출력 dict 또는 JudgeCandidates / evidence: ④ 출력 dict 또는 JudgeEvidence.
+
+    어떤 실패가 나도 예외를 던지지 않고 '추가 검토 필요' Verdict를 돌려준다.
+    """
+    model = getattr(client, "model", None) or "claude-opus-5-5"
+    effort = getattr(client, "effort", None) or "medium"
+    try:
+        client = client or ClaudeJudgeClient()
+        model, effort = client.model, client.effort
+        cands = parse_candidates(candidates)
+        evid = parse_evidence(evidence)
+        result = client.complete(load_system_prompt(), build_content(meta, cands, evid), JUDGE_OUTPUT_SCHEMA)
+    except Exception as e:  # 입력 형식 오류, 이미지 파일 없음, 재시도 소진 후 타임아웃·연결 실패 등
+        return _fallback_verdict(meta, model, effort, f"판결 호출 실패: {type(e).__name__}: {e}")
 
     if result.stop_reason == "refusal":
-        return _fallback_verdict(meta, client, f"모델이 판결을 거절함 (분류: {result.refusal_category})",
+        return _fallback_verdict(meta, result.model, effort,
+                                 f"모델이 판결을 거절함 (분류: {result.refusal_category})",
                                  refused=True, category=result.refusal_category)
     if result.output is None:
-        return _fallback_verdict(meta, client, f"판결 출력이 비었거나 잘림 (stop_reason={result.stop_reason})")
+        return _fallback_verdict(meta, result.model, effort,
+                                 f"판결 출력이 비었거나 잘렸거나 해석할 수 없음 (stop_reason={result.stop_reason})")
 
-    verdict = verify(
-        raw=result.output,
-        meta_channel=meta.channel,
-        upload_id=meta.upload_id,
-        candidates=candidates,
-        evidence=evidence,
-        model=result.model,
-        effort=client.effort,
-    )
+    try:
+        verdict = verify(
+            raw=result.output,
+            meta_channel=meta.channel,
+            upload_id=meta.upload_id,
+            candidates=cands,
+            evidence=evid,
+            model=result.model,
+            effort=effort,
+        )
+    except Exception as e:  # 출력 형식은 맞지만 값이 예상 밖인 경우
+        return _fallback_verdict(meta, result.model, effort, f"판결 검증 실패: {type(e).__name__}: {e}")
     if result.fallback_used:
         verdict.notes.append(f"주 모델이 거절해 {result.model}이 대신 판결함")
     return verdict

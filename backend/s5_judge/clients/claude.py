@@ -101,10 +101,16 @@ def _to_result(response: Any) -> ClaudeResult:
         return ClaudeResult(None, response.model, response.stop_reason, usage=usage, fallback_used=fallback_used)
     # fallback 모델이 출력을 이어 쓰면 JSON이 여러 텍스트 블록에 나뉠 수 있다.
     # 전체를 이어 붙여 먼저 시도하고, 안 되면 마지막 블록(처음부터 다시 쓴 경우)을 쓴다.
-    try:
-        output = json.loads("".join(texts))
-    except json.JSONDecodeError:
-        output = json.loads(texts[-1])
+    output = None
+    for candidate in ("".join(texts), texts[-1]):
+        try:
+            output = json.loads(candidate)
+            break
+        except json.JSONDecodeError:
+            continue
+    if not isinstance(output, dict):
+        # 해석할 수 없는 출력은 예외 대신 실패 결과로 돌려준다 (judge가 '추가 검토 필요'로 처리)
+        return ClaudeResult(None, response.model, "parse_error", usage=usage, fallback_used=fallback_used)
     return ClaudeResult(
         output=output,
         model=response.model,

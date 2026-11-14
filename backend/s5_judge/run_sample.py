@@ -18,8 +18,6 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(BACKEND.parent / ".env")
 
-from shared.schemas.candidates import Candidates  # noqa: E402
-from shared.schemas.evidence import Evidence  # noqa: E402
 from s5_judge.clients.claude import ClaudeJudgeClient  # noqa: E402
 from s5_judge.judge import JudgeMeta, judge  # noqa: E402
 
@@ -40,7 +38,7 @@ def main():
     client = ClaudeJudgeClient(effort=args.effort)
 
     start = time.time()
-    verdict = judge(meta, Candidates(**data["candidates"]), Evidence(**data["evidence"]), client=client)
+    verdict = judge(meta, data["candidates"], data["evidence"], client=client)
     elapsed = time.time() - start
 
     print(verdict.model_dump_json(indent=2))
