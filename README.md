@@ -151,6 +151,7 @@ import 방식이 단계마다 달라서 폴더별로 실행합니다. 아래 테
 # 저장소 루트에서
 python -m pytest backend/tests          # pipeline.run · POST /analyze 연결
 python -m pytest backend/s1_input       # 업로드 API
+python -m pytest backend/s6_approval/tests   # 결재 처리 (Supabase 호출은 가짜)
 
 # backend 폴더에서
 cd backend
@@ -160,8 +161,7 @@ python -m pytest s2_preprocess s3_detect s4_retrieve s5_judge
 - ② 테스트는 로컬 PaddleOCR을 실제로 돌립니다 (처음엔 모델 다운로드).
 - ④ 테스트는 `.env.shared`가 있으면 Supabase 맥락 DB를 **읽습니다** (쓰기 없음).
 
-> **주의 — `backend/s6_approval/tests/*.py`는 테스트가 아니라 공용 Supabase DB에 직접 쓰는 스크립트입니다.**
-> `test_db.py`는 결재 건을 새로 만들고, `test_approval.py`는 **대기 중인 첫 번째 결재를 승인 처리**합니다. 시연 전에는 실행하지 마세요.
+> **주의 — `backend/s6_approval/tests/test_db.py`를 `python`으로 직접 실행하면 공용 Supabase DB에 결재 건을 새로 만듭니다.** pytest로 돌릴 때는 실행되지 않습니다. 시연 전에는 직접 실행하지 마세요.
 
 ## 측정 결과
 
@@ -181,7 +181,6 @@ python -m pytest s2_preprocess s3_detect s4_retrieve s5_judge
 
 - **업로드 화면 연결:** 업로드 화면이 아직 `/upload`만 호출함 → `/analyze` 연결과 결재 화면 이동이 필요
 - **결재 API 인증 없음:** 로그인·권한 검증이 없으므로 외부에 공개하지 않는다
-- **없는 결재 id 조회 시 500:** `GET /api/approvals/{id}`가 404 대신 500을 돌려줌 (`get_approval`)
 - **결재 DB 스키마가 저장소에 없음:** `approvals` · `approval_history` 테이블과 `process_approval` RPC는 Supabase에만 있음
 - **④ 테스트 1건 실패:** `test_benign_copy_has_no_evidence`가 게시일 2026-09-01로 검사하는데, Supabase 기념일 `08-29 경술국치일`이 ±3일 안에 들어와 근거가 붙음 (로컬 `calendar.json`에는 없는 항목이라 Supabase를 읽을 때만 실패)
 - **이미 처리된 결재를 다시 처리하면 500:** RPC가 막지만(`already processed`) API가 409 대신 500으로 돌려줌
