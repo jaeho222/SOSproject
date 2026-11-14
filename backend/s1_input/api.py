@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from backend.s2_preprocess import preprocess
 
@@ -54,7 +55,9 @@ async def upload_document(file: UploadFile = File(...)) -> dict:
                 destination.write(chunk)
 
         try:
-            result = preprocess(temp_path, output_root=storage_dir)
+            result = await run_in_threadpool(
+                preprocess, temp_path, output_root=storage_dir
+            )
         except (ValueError, FileNotFoundError, OSError, RuntimeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return result
