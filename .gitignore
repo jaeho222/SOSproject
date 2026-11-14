@@ -1,10 +1,7 @@
-# RAG 인덱스 (용량 큼, 각자 빌드)
-rag_module/index/
+# RAG 인덱스·원본 데이터셋은 storage/ 아래 (storage/rag_index, storage/datasets — 아래 storage/* 로 제외)
 *.npy
 *.npz
 *.pkl
-# 원본 혐오표현 데이터셋
-rag_module/data/raw/
 
 # 파이썬
 __pycache__/

@@ -1,0 +1,67 @@
+"""④ retrieve() 동작과 ⑤ 입력 형식 호환 확인. 임베딩 모델 없이 TF-IDF 인덱스로 돈다."""
+import glob
+from pathlib import Path
+
+import pytest
+
+import s4_retrieve.retrieve as r4
+from s4_retrieve.rag.retriever import build_index
+
+HERE = Path(__file__).resolve().parent
+ENTRIES = sorted(glob.glob(str(HERE.parent / "context_db" / "entries" / "*.json")))
+DATASETS = [str(HERE / "fixtures" / n) for n in ("kold_like.json", "unsmile_like.tsv", "kosbi_like.json")]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def index(tmp_path_factory):
+    out = tmp_path_factory.mktemp("idx")
+    build_index(ENTRIES + DATASETS, str(out), backend="tfidf", min_lex_freq=10**9, log=lambda *a: None)
+    mp = pytest.MonkeyPatch()
+    mp.setenv("RAG_INDEX", str(out))
+    mp.setattr(r4, "_retriever", None)
+    yield out
+    mp.undo()
+
+
+def ids(out, kind=None):
+    return [e["id"] for e in out["evidence"] if kind is None or e["kind"] == kind]
+
+
+def test_detect_format_and_date():
+    # ③ 탐지 출력 형식 (description / text / sources) + ① 메타 이름 (text / post_date / target_country)
+    out = r4.retrieve({
+        "text": "5월 한정! 탱크데이 텀블러",
+        "candidates": [{"id": "t1", "text": "탱크데이", "description": "문구 속 표현", "sources": ["text"]}],
+        "post_date": "2026-05-17", "target_country": "KR",
+    })
+    assert "lex:탱크데이" in ids(out, "lexicon")
+    assert "cal:05-18" in ids(out, "calendar")
+    tank = [e for e in out["evidence"] if e["kind"] == "case" and "탱크데이" in e["title"]]
+    assert tank and "date" in tank[0]["matched_from"]
+    lex = next(e for e in out["evidence"] if e["id"] == "lex:탱크데이")
+    assert {"copy", "t1"} <= set(lex["matched_from"])
+
+
+def test_lexicon_links_case_and_examples():
+    out = r4.retrieve({"ocr_texts": ["홍어 택배 특가"]})
+    assert "lex:홍어" in ids(out, "lexicon")
+    assert any("홍어" in e["title"] for e in out["evidence"] if e["kind"] == "case")
+    assert all("홍어" in e["text"] for e in out["evidence"] if e["kind"] == "example")
+
+
+def test_benign_copy_has_no_evidence():
+    out = r4.retrieve({"ocr_texts": ["오늘만 1+1 특가", "봄맞이 신상 20% 할인", "가을 신메뉴 출시"],
+                       "post_date": "2026-09-01"})
+    assert out["evidence"] == []
+
+
+def test_country_filter_on_calendar():
+    assert r4.retrieve({"post_date": "2026-08-15", "target_country": "JP"})["evidence"] == []
+    assert "cal:08-15" in ids(r4.retrieve({"post_date": "2026-08-15", "target_country": "KR"}))
+
+
+def test_s5_parses_output():
+    s5 = pytest.importorskip("s5_judge.inputs")
+    out = r4.retrieve({"text": "탱크데이", "post_date": "2026-05-18"})
+    parsed = s5.parse_evidence(out)
+    assert {e.id for e in parsed.evidence} == set(ids(out))
