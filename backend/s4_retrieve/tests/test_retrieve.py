@@ -42,6 +42,16 @@ def test_detect_format_and_date():
     assert {"copy", "t1"} <= set(lex["matched_from"])
 
 
+def test_search_hints_are_searched():
+    # ③ 은 description 에 이름을 안 붙이므로 search_hints 로만 사전에 걸린다
+    cand = {"id": "c1", "description": "붉은 원에서 줄이 사방으로 퍼지는 깃발", "sources": ["image"]}
+    base = r4.retrieve({"candidates": [cand]})
+    hinted = r4.retrieve({"candidates": [{**cand, "search_hints": ["탱크데이", "방사형 문양"]}]})
+    assert "lex:탱크데이" not in ids(base, "lexicon")
+    assert "lex:탱크데이" in ids(hinted, "lexicon")
+    assert any("c1" in e["matched_from"] for e in hinted["evidence"] if e["id"] == "lex:탱크데이")
+
+
 def test_lexicon_links_case_and_examples():
     out = r4.retrieve({"ocr_texts": ["홍어 택배 특가"]})
     assert "lex:홍어" in ids(out, "lexicon")
@@ -188,3 +198,4 @@ def test_개인_env가_공용_env보다_우선한다(tmp_path, monkeypatch):
     import os
     assert os.environ["ZZ_TEST_A"] == "개인" and os.environ["ZZ_TEST_B"] == "공용B"
     monkeypatch.delenv("ZZ_TEST_A"); monkeypatch.delenv("ZZ_TEST_B")
+
