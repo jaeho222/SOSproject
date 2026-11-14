@@ -152,14 +152,14 @@ class Retriever:
           ocr_texts : ["홍어 택배 특가", ...]          이미지에서 OCR로 뽑은 글자
           copy_text : "..."  (= text)                  (선택) 업로드 때 받은 마케팅 문구
           candidates: [{"id": "c1", "description": "...", "text": "...", "sources": [...], ...}]
-                      ③ 탐지 출력 그대로. description(= desc)과 text 만 쓰고 bbox 등은 무시.
+                      ③ 탐지 출력 그대로. description(= desc), text, search_hints 를 쓰고 bbox 등은 무시.
           date      : "2026-08-15"  (= post_date)      (선택) 게시일. 주변 기념일 사례를 끌어온다
           country   : "KR"  (= target_country)         (선택) 대상 국가. 국가가 다른 사례는 제외
           date_window_days, k_cases, k_examples        (선택)
 
         검색 대상 (입력 종류별)
-          표현 사전  ← OCR/문구 + 후보 설명
-          사례 카드  ← OCR/문구 + 후보 설명
+          표현 사전  ← OCR/문구 + 후보 설명 + 후보 search_hints
+          사례 카드  ← OCR/문구 + 후보 설명 + 후보 search_hints (hints 는 후보별로 한 문장으로 이어 붙여 검색)
           예시 문장  ← OCR/문구 만 (설명문은 댓글과 성격이 달라 엉뚱한 결과가 섞임)
 
         출력: {"evidence": [...], "category_vote": {...}}  evidence 항목은 id 로 구분
@@ -179,12 +179,19 @@ class Retriever:
             if t and str(t).strip():
                 texts.append((f"ocr_{i}", str(t)))
         descs = []  # (ref, text) — 시각 설명 계열
+        hints = []  # (ref, text) — ③ 의 search_hints (무엇처럼 보이는지, 검색용 이름). 후보마다 하나로 이어 붙인다
         for j, c in enumerate(payload.get("candidates") or payload.get("items") or []):
             c = c or {}
             ref = str(c.get("id") or f"cand_{j}")
             d = c.get("description") or c.get("desc") or ""
             if str(d).strip():
                 descs.append((ref, str(d)))
+            hs = c.get("search_hints") or []
+            if isinstance(hs, str):
+                hs = [hs]
+            hs = [str(h).strip() for h in hs if h and str(h).strip()]
+            if hs:
+                hints.append((ref, " ".join(hs)))
             if c.get("text") and str(c["text"]).strip():   # 후보가 이미지에서 읽어 낸 글자
                 texts.append((ref, str(c["text"])))
 
@@ -203,7 +210,7 @@ class Retriever:
         # OCR이 단어 단위로 잘라 줘도 두 단어짜리 표현("책상에 탁")을 잡도록 이어 붙인 글자도 검사한다
         ocr_lines = [t for r, t in texts if r.startswith("ocr_")]
         joined = [("ocr_all", " ".join(ocr_lines))] if len(ocr_lines) > 1 else []
-        lex_hits = [(ref, h) for ref, t in texts + descs + joined for h in self.lexicon.match(t)]
+        lex_hits = [(ref, h) for ref, t in texts + descs + hints + joined for h in self.lexicon.match(t)]
         if len(ocr_lines) > 1:   # 조각난 OCR: 어순이 바뀌어도 단어가 다 있으면 잡는다
             lex_hits += [("ocr_all", h) for h in self.lexicon.match_tokens(ocr_lines)]
         for ref, h in lex_hits:
@@ -222,7 +229,7 @@ class Retriever:
         # 짧은 OCR 조각은 건너뛰고 OCR 전체를 이어 붙인 한 문장으로 검색한다.
         case_inputs = [(r, t) for r, t in texts
                        if not r.startswith("ocr_") or len(ocr_lines) == 1 or len(t.replace(" ", "")) >= 6]
-        case_inputs += joined + descs
+        case_inputs += joined + descs + hints
         for ref, t in case_inputs:
             hits = [c for c in self.store.search(t, k=k_per, kind="case") if _country_ok(c, country)]
             if not hits:
