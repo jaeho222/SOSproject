@@ -257,7 +257,7 @@ function App() {
               )}
             </div>
 
-            <aside className="context-card" id="principles">
+            <aside className="context-card">
               <p className="section-kicker">CONTEXT LENS</p>
               <h2>
                 한 장의 이미지도
@@ -305,6 +305,18 @@ function App() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="principles-section" id="principles">
+          <div className="principles-inner">
+            <p className="section-kicker">OUR PRINCIPLES</p>
+            <h2>분석 원칙</h2>
+            <p>
+              SOS는 이미지의 사회·문화적 맥락을 살펴보고 검토에 도움이 되는
+              관점을 제안합니다. 분석 결과는 정답이나 자동 판정이 아니며,
+              최종 판단은 사람의 검토를 통해 이루어져야 합니다.
+            </p>
           </div>
         </section>
       </main>
