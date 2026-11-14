@@ -61,10 +61,9 @@
 
 .approval-eyebrow {
   margin: 0;
-  color: var(--apple-red) !important;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .12em;
+  color: var(--apple-muted) !important;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* 유리 패널 */
