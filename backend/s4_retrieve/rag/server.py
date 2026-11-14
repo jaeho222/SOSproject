@@ -1,7 +1,7 @@
 """팀원들이 HTTP로 붙을 수 있는 검색 API.
 
   pip install fastapi uvicorn
-  RAG_INDEX=index uvicorn rag.server:app --port 8000
+  (backend 폴더에서) uvicorn s4_retrieve.rag.server:app --port 8000
   → POST http://localhost:8000/retrieve
 """
 import os
@@ -12,7 +12,9 @@ from pydantic import BaseModel
 from .retriever import Retriever, to_prompt_context
 
 app = FastAPI(title="Marketing Risk RAG")
-_retriever = Retriever(os.environ.get("RAG_INDEX", "index"))
+from ..retrieve import index_dir
+
+_retriever = Retriever(str(index_dir()))
 
 
 class Query(BaseModel):
@@ -34,7 +36,8 @@ def retrieve(q: Query):
 @app.post("/evidence")
 def evidence(payload: dict):
     """파이프라인 형식 (ocr_texts / candidates / date / country) → evidence JSON"""
-    return _retriever.retrieve_json(payload)
+    from ..retrieve import retrieve as _pipeline_retrieve
+    return _pipeline_retrieve(payload)
 
 
 @app.get("/lexicon/match")

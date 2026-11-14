@@ -44,15 +44,15 @@ def cmd_build(a):
     for spec in a.format or []:
         name, f = spec.split("=")
         fmts[name] = f
-    print(f"인덱스 생성 → {a.out} (backend={a.backend}, model={a.model})")
-    build_index(files, a.out, backend=a.backend, model=a.model, max_per_cat=a.max_per_cat,
+    print(f"인덱스 생성 → {_index(a.out)} (backend={a.backend}, model={a.model})")
+    build_index(files, _index(a.out), backend=a.backend, model=a.model, max_per_cat=a.max_per_cat,
                 min_lex_freq=a.min_lex_freq, formats=fmts, device=a.device)
     print("완료")
 
 
 def cmd_query(a):
     from .retriever import Retriever, to_prompt_context
-    r = Retriever(a.index).retrieve(copy_text=a.text or "", ocr_texts=a.ocr or [],
+    r = Retriever(_index(a.index)).retrieve(copy_text=a.text or "", ocr_texts=a.ocr or [],
                                     image_description=a.desc or "", suspicions=a.suspect or [],
                                     k_cases=a.k_cases, k_examples=a.k_examples)
     if a.json:
@@ -62,10 +62,18 @@ def cmd_query(a):
 
 
 def cmd_run(a):
-    from .retriever import Retriever
+    import os
+    if a.index:
+        os.environ["RAG_INDEX"] = _index(a.index)
+    from ..retrieve import retrieve   # 기념일(calendar.json)까지 포함한 파이프라인 출력
     payload = json.load(open(a.payload, encoding="utf-8")) if a.payload != "-" else json.load(sys.stdin)
-    out = Retriever(a.index).retrieve_json(payload)
-    print(json.dumps(out, ensure_ascii=False, indent=2))
+    print(json.dumps(retrieve(payload), ensure_ascii=False, indent=2))
+
+
+def _index(p):
+    """인덱스 경로. 비우면 RAG_INDEX(기본 storage/rag_index), 상대 경로는 저장소 루트 기준."""
+    from ..retrieve import index_dir, repo_path
+    return str(repo_path(p) if p else index_dir())
 
 
 def _expand(patterns):
@@ -86,7 +94,7 @@ def main(argv=None):
 
     p = sub.add_parser("build", help="인덱스 생성")
     p.add_argument("files", nargs="+")
-    p.add_argument("--out", default="index")
+    p.add_argument("--out", default=None)
     p.add_argument("--backend", choices=["st", "tfidf"], default="st")
     p.add_argument("--model", default="BAAI/bge-m3")
     p.add_argument("--device", default=None, help="cuda / cpu (기본: 자동)")
@@ -96,7 +104,7 @@ def main(argv=None):
     p.set_defaults(fn=cmd_build)
 
     p = sub.add_parser("query", help="검색 테스트")
-    p.add_argument("--index", default="index")
+    p.add_argument("--index", default=None)
     p.add_argument("--text", help="마케팅 문구")
     p.add_argument("--ocr", action="append", help="OCR 텍스트 (여러 번 가능)")
     p.add_argument("--desc", help="이미지 설명")
@@ -108,7 +116,7 @@ def main(argv=None):
 
     p = sub.add_parser("run", help="파이프라인 형식 JSON(ocr_texts/candidates/date/country)으로 검색")
     p.add_argument("payload", help="입력 JSON 파일 경로 (- 이면 stdin)")
-    p.add_argument("--index", default="index")
+    p.add_argument("--index", default=None)
     p.set_defaults(fn=cmd_run)
 
     a = ap.parse_args(argv)
