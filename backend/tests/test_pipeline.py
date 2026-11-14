@@ -319,3 +319,180 @@ def test_analyze_normalizes_date(client, calls):
     client.post("/analyze", files={"file": ("a.png", _png_bytes(), "image/png")},
                 data={"post_date": " 2026-05-18 "})
     assert calls["retrieve"]["date"] == "2026-05-18"
+
+
+# ---------------------------------------------------------------- 진행 상황 (POST /analyze/jobs)
+
+def test_run_reports_each_stage_in_order(tmp_path, calls):
+    seen = []
+    pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None,
+                 progress=lambda stage, status, **info: seen.append((stage, status, info.get("detail"))))
+
+    order = [(s, st) for s, st, _ in seen]
+    order = [x for i, x in enumerate(order) if i == 0 or order[i - 1] != x]   # 탐지 안쪽 진행 알림은 한 번으로
+    assert order == [("detect", "running"), ("detect", "done"),
+                                              ("retrieve", "running"), ("retrieve", "done"),
+                                              ("judge", "running"), ("judge", "done")]
+    details = {s: d for s, st, d in seen if st == "done"}
+    assert details == {"detect": "후보 1개 · 글자 2줄", "retrieve": "근거 1건", "judge": "위험 후보 · 지적 0건"}
+
+
+def test_detect_running_detail_follows_inner_steps(tmp_path, calls, monkeypatch):
+    """③ 안쪽(OCR ∥ 전체 점검 ∥ 한국 특화 → 확대 재확인)이 '진행 중' 줄의 세부 문구로 나간다."""
+    def detect(doc, progress=None, **kw):
+        progress("general", "running", page=0)
+        progress("korea", "running", page=0)
+        progress("general", "done", page=0, count=3)
+        progress("zoom", "running", page=0, n=2)
+        progress("zoom", "done", page=0, n=2)
+        return calls_detect(doc)
+    calls_detect = pipeline.detect_document
+    monkeypatch.setattr(pipeline, "detect_document", detect)
+    monkeypatch.setattr(pipeline, "_ocr", lambda doc: ["줄"])
+
+    seen = []
+    pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None,
+                 progress=lambda stage, status, **info: seen.append((stage, status, info.get("detail"))))
+    running = [d for s, st, d in seen if s == "detect" and st == "running" and d]
+    assert "한국 맥락 점검 중" in running
+    assert "확대 재확인 2개 중" in running
+    assert any("·" in d and d.endswith("점검 중") for d in running)   # 여러 경로가 같이 돌 때
+    assert seen[-1][0] == "judge"                                       # 늦은 알림이 끝난 단계를 되돌리지 않음
+    assert [st for s, st, _ in seen if s == "detect"][-1] == "done"
+
+
+def test_detect_progress_text():
+    out = []
+    p = pipeline._DetectProgress(1, out.append)
+    p.update("ocr", "running")
+    p.update("general", "running", page=0)
+    p.update("korea", "running", page=0)
+    assert out[-1] == "글자·전체·한국 맥락 점검 중"
+    p.update("ocr", "done")
+    p.update("general", "error", page=0)
+    assert out[-1] == "한국 맥락 점검 중"
+    p.update("korea", "done", page=0, count=1)
+    assert out[-1] == "후보 정리 중"
+    p.update("zoom", "running", page=0, n=3)
+    assert out[-1] == "확대 재확인 3개 중"
+    many = []
+    q = pipeline._DetectProgress(3, many.append)
+    q.update("general", "running", page=1)
+    assert many[-1] == "2/3쪽 · 전체 점검 중"
+
+
+def test_run_marks_failed_stages_as_warn(tmp_path, calls, monkeypatch):
+    monkeypatch.setattr(pipeline, "detect_document", lambda doc, **kw: 1 / 0)
+    monkeypatch.setattr(pipeline, "retrieve", lambda p: {"evidence": [], "category_vote": {},
+                                                         "warnings": ["검색 인덱스 로드 실패: 없음"]})
+    seen = {}
+    pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None,
+                 progress=lambda stage, status, **info: seen.__setitem__(stage, status))
+    assert seen == {"detect": "warn", "retrieve": "warn", "judge": "done"}
+
+
+def test_broken_progress_callback_does_not_stop_the_run(tmp_path, calls):
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None,
+                       progress=lambda *a, **k: 1 / 0)
+    assert res["verdict"]["overall"] == "위험 후보"
+
+
+def _wait(client, job_id, timeout=10):
+    import time
+    end = time.time() + timeout
+    while time.time() < end:
+        body = client.get(f"/analyze/jobs/{job_id}").json()
+        if body["status"] != "running":
+            return body
+        time.sleep(0.05)
+    raise AssertionError("작업이 끝나지 않음")
+
+
+def test_job_reports_stages_and_result(client, calls):
+    r = client.post("/analyze/jobs", files={"file": ("a.png", _png_bytes(), "image/png")},
+                    data={"post_date": "2026-05-18"})
+    assert r.status_code == 202
+    started = r.json()
+    assert started["status"] == "running"
+    assert [s["key"] for s in started["stages"]] == ["preprocess", "detect", "retrieve", "judge", "approval"]
+    assert started["stages"][0]["status"] == "done" and started["stages"][0]["detail"] == "1쪽"
+
+    body = _wait(client, started["id"])
+    assert body["status"] == "done" and body["error"] is None
+    assert {s["key"]: s["status"] for s in body["stages"]} == {
+        "preprocess": "done", "detect": "done", "retrieve": "done", "judge": "done",
+        "approval": "skipped"}                       # 결재 키가 없으면 건너뜀
+    assert body["result"]["verdict"]["overall"] == "위험 후보"
+    assert body["result"]["approval_id"] is None
+    assert "preprocessed" not in body["result"] and "trace" not in body["result"]
+    assert calls["retrieve"]["date"] == "2026-05-18"
+
+
+def test_job_registers_approval_when_key_set(client, monkeypatch):
+    from backend.s6_approval import db
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test")
+    monkeypatch.setattr(db, "create_approval", lambda v: {"id": "appr-1"})
+    r = client.post("/analyze/jobs", files={"file": ("a.png", _png_bytes(), "image/png")})
+    body = _wait(client, r.json()["id"])
+    assert body["result"]["approval_id"] == "appr-1"
+    assert body["stages"][-1]["status"] == "done"
+
+
+def test_job_crash_is_reported_as_error(client, monkeypatch):
+    def boom(meta, candidates, evidence, client=None):
+        raise RuntimeError("판결 서버 다운")
+    monkeypatch.setattr(pipeline, "judge", boom)
+    r = client.post("/analyze/jobs", files={"file": ("a.png", _png_bytes(), "image/png")})
+    body = _wait(client, r.json()["id"])
+    assert body["status"] == "error" and "RuntimeError" in body["error"]
+    assert {s["key"]: s["status"] for s in body["stages"]}["judge"] == "error"
+
+
+def test_job_rejects_bad_input_before_starting(client):
+    assert client.post("/analyze/jobs", files={"file": ("a.json", b"{}", "application/json")}).status_code == 400
+    assert client.post("/analyze/jobs", files={"file": ("a.png", _png_bytes(), "image/png")},
+                       data={"post_date": "2026-13-01"}).status_code == 422
+
+
+def test_unknown_job_is_404(client):
+    assert client.get("/analyze/jobs/nope").status_code == 404
+
+
+# ---------------------------------------------------------------- 검사한 이미지 (결재 화면용)
+
+def _stored(tmp_path, doc_id="doc_abc123"):
+    import json as _json
+    d = tmp_path / doc_id / "model"
+    d.mkdir(parents=True)
+    img = d / "page_001_model.png"
+    Image.new("RGB", (40, 30), "white").save(img)
+    (tmp_path / doc_id / "preprocessed.json").write_text(_json.dumps({
+        "document_id": doc_id,
+        "pages": [{"page_number": 1, "original_image": str(img), "model_image": str(img),
+                   "original_size": [40, 30], "model_size": [40, 30], "ocr": None}]}), encoding="utf-8")
+    return doc_id
+
+
+def test_upload_image_info_and_page(client, tmp_path):
+    doc_id = _stored(tmp_path)
+    info = client.get(f"/api/uploads/{doc_id}").json()
+    assert info == {"document_id": doc_id, "pages": [{"page": 0, "width": 40, "height": 30}]}
+    r = client.get(f"/api/uploads/{doc_id}/pages/0")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert client.get(f"/api/uploads/{doc_id}/pages/1").status_code == 404
+
+
+def test_upload_image_rejects_bad_ids_and_outside_paths(client, tmp_path):
+    import json as _json
+    assert client.get("/api/uploads/..%2F..%2Fetc").status_code == 404
+    assert client.get("/api/uploads/doc_zzz/pages/0").status_code == 404
+    assert client.get("/api/uploads/doc_abcdef").status_code == 404          # 없는 문서
+    # preprocessed.json 이 저장소 밖 파일을 가리키면 내주지 않는다
+    doc_id = _stored(tmp_path, "doc_def456")
+    meta = tmp_path / doc_id / "preprocessed.json"
+    data = _json.loads(meta.read_text(encoding="utf-8"))
+    outside = tmp_path.parent / "outside.png"
+    Image.new("RGB", (5, 5)).save(outside)
+    data["pages"][0]["model_image"] = str(outside)
+    meta.write_text(_json.dumps(data), encoding="utf-8")
+    assert client.get(f"/api/uploads/{doc_id}/pages/0").status_code == 404

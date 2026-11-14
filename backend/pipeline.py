@@ -72,11 +72,57 @@ def _ocr(doc: dict) -> list[str]:
     return ocr_texts_from(doc)
 
 
+class _DetectProgress:
+    """③ 탐지 안쪽 진행(OCR ∥ 전체 점검 ∥ 한국 특화 → 확대 재확인)을 화면 한 줄 문구로 만든다.
+    여러 스레드에서 불리므로 잠금을 건다. 문구는 진행 목록 오른쪽 칸(약 15자)에 들어가게 짧게."""
+    LABEL = {"ocr": "글자 읽기", "general": "전체 점검", "korea": "한국 맥락 점검"}
+    SHORT = {"ocr": "글자", "general": "전체", "korea": "한국 맥락"}
+
+    def __init__(self, n_pages: int, emit: Callable[[str], None]):
+        self.n_pages, self.emit = n_pages, emit
+        self.running: dict[str, None] = {}   # 시작 순서를 지키는 집합
+        self.page: Optional[int] = None
+        self.zoom: Optional[int] = None
+        self.lock = threading.Lock()
+
+    def update(self, step: str, status: str, page: Optional[int] = None, n: Optional[int] = None, **_) -> None:
+        with self.lock:
+            if page is not None:
+                self.page = page
+            if step == "zoom":
+                self.zoom = n if status == "running" else None
+            elif status == "running":
+                self.running[step] = None
+            else:
+                self.running.pop(step, None)
+            text = self._text()
+        self.emit(text)
+
+    def _text(self) -> str:
+        if self.zoom:
+            body = f"확대 재확인 {self.zoom}개 중"
+        elif len(self.running) > 1:
+            body = "·".join(self.SHORT[k] for k in self.running) + " 점검 중"
+        elif self.running:
+            body = self.LABEL[next(iter(self.running))] + " 중"
+        else:
+            body = "후보 정리 중"
+        if self.n_pages > 1 and self.page is not None:
+            return f"{self.page + 1}/{self.n_pages}쪽 · {body}"
+        return body
+
+
 def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = None,
         text: Optional[str] = None, post_date: Optional[str] = None, channel: Optional[str] = None,
         target_country: str = "KR", ocr: bool = True, detect_kw: Optional[dict] = None,
-        judge_client: Any = None, log_fn: Callable[..., None] = print) -> dict:
+        judge_client: Any = None, log_fn: Callable[..., None] = print,
+        progress: Optional[Callable[..., None]] = None) -> dict:
     """파일 하나를 끝까지 검사한다. preprocessed 를 주면 ② 전처리를 건너뛴다.
+
+    progress(stage, status, **info): 단계가 시작·끝날 때 불린다 (화면 진행 표시용).
+      stage  = "preprocess" | "detect" | "retrieve" | "judge"
+      status = "running" | "done" | "warn"(실패했지만 다음 단계로 진행)
+      info   = seconds, detail
 
     반환: {document_id, preprocessed, candidates, trace, evidence, verdict, timings, warnings}
     """
@@ -84,10 +130,22 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
     warnings: list[str] = []
     t_all = time.time()
 
+    def report(stage: str, status: str, **info) -> None:
+        if progress is None:
+            return
+        try:
+            progress(stage, status, **info)
+        except Exception:   # 진행 표시가 실패해도 검사는 계속한다
+            log.exception("progress 콜백 오류")
+
     # ② 전처리
     t = time.time()
+    if preprocessed is None:
+        report("preprocess", "running")
     doc = preprocessed if preprocessed is not None else preprocess(file_path)
     timings["preprocess"] = round(time.time() - t, 1)
+    if preprocessed is None:
+        report("preprocess", "done", seconds=timings["preprocess"], detail=f"{len(doc['pages'])}쪽")
     doc_id = doc["document_id"]
     log_fn(f"[②] {doc_id}: {len(doc['pages'])}쪽 ({timings['preprocess']}s)")
 
@@ -96,10 +154,16 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
     trace: list[dict] = []
     ocr_lines: list[str] = []
     t = time.time()
+    report("detect", "running")
+    sub = _DetectProgress(len(doc["pages"]), lambda d: report("detect", "running", detail=d))
     with ThreadPoolExecutor(max_workers=1) as pool:
-        f_ocr = pool.submit(_ocr, doc) if ocr else None
+        f_ocr = None
+        if ocr:
+            sub.update("ocr", "running")
+            f_ocr = pool.submit(_ocr, doc)
+            f_ocr.add_done_callback(lambda f: sub.update("ocr", "error" if f.exception() else "done"))
         try:
-            cands, trace = detect_document(doc, log=log_fn, **(detect_kw or {}))
+            cands, trace = detect_document(doc, log=log_fn, progress=sub.update, **(detect_kw or {}))
             cands_dict = json.loads(cands.model_dump_json())
             log_fn(f"[③] 후보 {len(cands.candidates)}개 ({round(time.time() - t, 1)}s)")
         except DetectError as e:
@@ -119,12 +183,19 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
     timings["ocr+detect"] = round(time.time() - t, 1)
     gaps = _detect_path_errors(trace)
     warnings += gaps
+    if cands_dict is None:
+        report("detect", "warn", seconds=timings["ocr+detect"], detail="탐지 실패 — 추가 검토로 진행")
+    else:
+        n = len(cands_dict.get("candidates", []))
+        report("detect", "warn" if gaps else "done", seconds=timings["ocr+detect"],
+               detail=f"후보 {n}개 · 글자 {len(ocr_lines)}줄" + (" (일부 경로 실패)" if gaps else ""))
 
     if cands_dict is not None and ocr_lines:
         cands_dict["ocr_texts"] = _dedupe_texts([*ocr_lines, *cands_dict.get("ocr_texts", [])])
 
     # ④ 검색 (실패해도 예외 없이 warnings 로 돌아온다)
     t = time.time()
+    report("retrieve", "running")
     payload = {
         "ocr_texts": (cands_dict or {}).get("ocr_texts") or ocr_lines,
         "candidates": (cands_dict or {}).get("candidates", []),
@@ -135,11 +206,15 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
     timings["retrieve"] = round(time.time() - t, 1)
     r_warn = [f"④ {w}" for w in evidence.get("warnings", [])]
     warnings += r_warn
-    gaps += [w for w in r_warn if any(k in w for k in _RETRIEVE_FAILED)]
+    r_failed = [w for w in r_warn if any(k in w for k in _RETRIEVE_FAILED)]
+    gaps += r_failed
     log_fn(f"[④] 근거 {len(evidence.get('evidence', []))}건 ({timings['retrieve']}s)")
+    report("retrieve", "warn" if r_failed else "done", seconds=timings["retrieve"],
+           detail="검색 실패 — 추가 검토로 진행" if r_failed else f"근거 {len(evidence.get('evidence', []))}건")
 
     # ⑤ 판결 (실패해도 예외 없이 '추가 검토 필요' Verdict)
     t = time.time()
+    report("judge", "running")
     pages = sorted(doc["pages"], key=lambda x: x["page_number"])
     meta = JudgeMeta(upload_id=doc_id, text=text, post_date=post_date, channel=channel,
                      target_country=target_country, image_paths=[p["model_image"] for p in pages])
@@ -147,6 +222,8 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
     _guard_verdict(verdict, gaps)
     timings["judge"] = round(time.time() - t, 1)
     timings["total"] = round(time.time() - t_all, 1)
+    report("judge", "done", seconds=timings["judge"],
+           detail=f"{verdict['overall']} · 지적 {len(verdict['findings'])}건")
     log_fn(f"[⑤] {verdict['overall']} · 지적 {len(verdict['findings'])}건 ({timings['judge']}s) "
            f"· 전체 {timings['total']}s")
 

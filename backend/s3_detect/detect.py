@@ -173,7 +173,29 @@ def _korea_path(png: bytes, use_exaone: bool) -> tuple[dict, dict, Source]:
 
 def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = True,
                 zoom: bool = True, zoom_effort: str = ZOOM_EFFORT,
-                log=print) -> tuple[PageScene, list[Candidate], list[dict]]:
+                log=print, progress=None) -> tuple[PageScene, list[Candidate], list[dict]]:
+    """progress(step, status, page=, **info): 화면 진행 표시용. 실패해도 탐지는 계속한다.
+      step   = "general"(전체 점검) | "korea"(한국 특화) | "zoom"(확대 재확인)
+      status = "running" | "done" | "error"
+      info   = count(후보 수, general·korea done) · n(확대 대상 수, zoom)
+    """
+    def tell(step: str, status: str, **info) -> None:
+        if progress is None:
+            return
+        try:
+            progress(step, status, page=page.page, **info)
+        except Exception:
+            pass
+
+    def tell_when_done(step: str):
+        # 두 경로 중 먼저 끝난 쪽을 바로 알리려고 future 완료 시점에 부른다 (result() 순서와 무관)
+        def cb(f):
+            if f.exception() is not None:
+                tell(step, "error")
+            else:
+                tell(step, "done", count=len(f.result()[0].get("candidates", [])))
+        return cb
+
     original = Image.open(page.original_path).convert("RGB")
     png = _resized(page, original)
     if use_exaone is None:   # 기본은 Carbon 한국 특화. EXAONE 은 USE_EXAONE=1 일 때만 (아래 USE_EXAONE 설명)
@@ -182,8 +204,14 @@ def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = 
 
     general_prompt = (PROMPTS / "detect_general.md").read_text(encoding="utf-8")
     with ThreadPoolExecutor(max_workers=2) as pool:
+        tell("general", "running")
         f_gen = pool.submit(gemini.generate_json, general_prompt, [png], SCHEMA, "low")
-        f_kor = pool.submit(_korea_path, png, use_exaone) if korea else None
+        f_gen.add_done_callback(tell_when_done("general"))
+        f_kor = None
+        if korea:
+            tell("korea", "running")
+            f_kor = pool.submit(_korea_path, png, use_exaone)
+            f_kor.add_done_callback(tell_when_done("korea"))
         groups, errors = [], []
         gen_res: dict = {}
         try:
@@ -220,6 +248,7 @@ def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = 
         targets = [c for c in merged if c.bbox and c.category != Category.text
                    and (c.small_detail or not c.certain)][:MAX_ZOOM]
         if targets:
+            tell("zoom", "running", n=len(targets))
             with ThreadPoolExecutor(max_workers=len(targets)) as pool:
                 futs = {c.id: pool.submit(recheck, c, original, png, zoom_effort) for c in targets}
             for i, c in enumerate(merged):
@@ -230,6 +259,7 @@ def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = 
                     except Exception as e:
                         trace.append({"step": f"zoom:{c.id}", "error": str(e)})
             log(f"  확대 재확인: {len(targets)}개")
+            tell("zoom", "done", n=len(targets))
 
     scene = PageScene(page=page.page, scene=base.get("scene", ""),
                       texts=[TextItem(text=t["text"], bbox=_bbox(t.get("bbox")))
