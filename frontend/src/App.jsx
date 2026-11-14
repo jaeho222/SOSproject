@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { API_BASE } from "./api.js";
 import { demoState } from "./demo.js";
+import HelpSheet from "./HelpSheet.jsx";
 import RadarBackground from "./RadarBackground.jsx";
 import Tagline from "./Tagline.jsx";
 
@@ -243,6 +244,7 @@ function App() {
       <header className="top-logo">
         <h1><img src="/logo.png" alt="SOS" /></h1>
       </header>
+      <HelpSheet />
       <Tagline status={statusText(job, uploading)} />
       <main className="single-main">
         <input
