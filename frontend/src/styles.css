@@ -102,6 +102,12 @@ button { font: inherit; }
 .criterion-card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 800; letter-spacing: -.03em; }
 .criterion-card p { margin: 0; color: #9a9ba5; font-size: 12px; }
 
+.principles-section { padding: 88px 24px; background: #fff; text-align: center; }
+.principles-inner { max-width: 760px; margin: 0 auto; }
+.principles-section .section-kicker { margin-bottom: 16px; }
+.principles-section h2 { margin: 0 0 18px; font-size: clamp(28px, 3vw, 38px); font-weight: 900; letter-spacing: -.06em; }
+.principles-section p:last-child { margin: 0; color: #777885; font-size: 14px; line-height: 1.9; }
+
 .site-footer { padding: 51px 40px 45px; background: #17171c; color: #fff; }
 .footer-inner { max-width: 1340px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 19px 30px; margin: 0 auto; }
 .brand-footer .brand-symbol { width: 22px; height: 22px; border-radius: 6px; font-size: 13px; }
@@ -149,6 +155,8 @@ button { font: inherit; }
   .context-card h2 { font-size: 21px; }
   .criteria-section { padding: 78px 16px; }
   .criteria-section h2 { font-size: 28px; }
+  .principles-section { padding: 66px 20px; }
+  .principles-section p:last-child { font-size: 13px; }
   .criteria-description { margin: 16px 0 32px; font-size: 12px; line-height: 1.7; }
   .criteria-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .criterion-card { min-height: 158px; padding: 16px; }
