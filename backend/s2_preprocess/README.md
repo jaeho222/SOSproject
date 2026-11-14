@@ -34,13 +34,22 @@ PaddlePaddle GPU 버전은 CUDA 및 운영체제에 따라 설치 방법이 달�
 
 ## 4. 사용 방법
 
-프로젝트 루트에서 Python을 실행합니다.
+다른 백엔드 모듈과 동일하게 `backend/` 디렉터리를 기준으로 실행합니다.
+
+프로젝트 루트에서:
+
+```bash
+cd backend
+python
+```
+
+Python 실행 후:
 
 ```python
-from backend.s2_preprocess import preprocess, run_document_ocr
+from s2_preprocess import preprocess, run_document_ocr
 
 # 1. 이미지 변환 및 리사이즈
-result = preprocess("storage/uploads/example.jpg")
+result = preprocess("../storage/uploads/example.jpg")
 
 # 2. OCR 실행
 result = run_document_ocr(result)
@@ -51,6 +60,10 @@ for page in result["pages"]:
     print(page["model_image"])      # 모델 입력용 PNG
     print(page["ocr"]["full_text"]) # OCR 텍스트
 ```
+
+`example.jpg`는 예시 파일명이며, 실제 업로드된 파일의 경로로 변경해야 합니다.
+
+별도로 `output_root`를 지정하지 않으면 전처리 결과는 프로젝트 루트의 `storage/`에 저장됩니다.
 
 ## 5. 출력 구조
 
@@ -84,19 +97,25 @@ PDF가 여러 페이지인 경우 페이지별 이미지가 각각 생성됩니�
 
 ## 6. 다른 모듈과의 연동
 
-**① 입력 → ② 전처리**
+### ① 입력 → ② 전처리
 
 `preprocess(file_path)`에 업로드된 파일 경로를 전달합니다.
 
-**② 전처리 → ③ 이미지 탐지**
+### ② 전처리 → ③ 이미지 탐지
 
-`model_image`를 모델 입력에 사용합니다. 축소 이미지에서 얻은 bbox는 `bbox_to_original()`로 원본 좌표로 변환할 수 있습니다.
+`model_image`를 이미지 탐지 모델의 입력으로 전달합니다.
 
-**② 전처리 → ④ RAG**
+③ 이미지 탐지는 이미지 크기 대비 0~1000으로 정규화된 `[위, 왼쪽, 아래, 오른쪽]` 형식의 bbox를 반환합니다.
 
-`run_document_ocr()` 실행 후 `ocr.full_text`와 `ocr.blocks`를 사용할 수 있습니다.
+정규화 좌표이므로 원본 이미지와 축소 이미지 사이에서 별도의 리사이즈 좌표 변환은 필요하지 않습니다. 다만 실제 화면에 표시할 때는 해당 이미지 크기에 맞춰 픽셀 좌표로 환산해야 합니다.
 
-OCR 실행 전에는 `ocr=None`입니다.
+### ② 전처리 → ④ RAG
+
+`run_document_ocr()` 실행 후 `ocr.full_text`와 `ocr.blocks`를 전달할 수 있습니다.
+
+OCR bbox는 원본 이미지 기준 픽셀 좌표 `[x1, y1, x2, y2]`입니다.
+
+③ 탐지 bbox와 좌표계가 다르므로, ⑥ 결재 화면에서 함께 표시할 때는 좌표계를 통일해야 합니다.
 
 ## 7. 주의사항
 
@@ -114,4 +133,6 @@ OCR 실행 전에는 `ocr=None`입니다.
 python -m pytest backend/s2_preprocess/tests/ -v
 ```
 
-개발 서버에서 10개 테스트가 통과했습니다. 테스트 파일은 별도로 관리 중이며 현재 저장소에 포함되지 않을 수 있습니다.
+개발 서버에서 전처리 및 OCR 테스트 11개가 통과했습니다.
+
+테스트 코드는 `backend/s2_preprocess/tests/`에 포함하며, 테스트에 필요한 패키지가 설치되지 않은 환경에서는 일부 테스트가 건너뛰어질 수 있습니다.
