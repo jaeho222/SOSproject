@@ -5,6 +5,8 @@
 - ② OCR(PaddleOCR)은 ③ 탐지와 동시에 돌린다. ③ 은 이미지만 보고, OCR 줄은 끝난 뒤 후보의 ocr_texts 에 합친다.
 - 단계가 실패해도 예외를 밖으로 던지지 않는다. ③ 이 실패하면 후보 없이 ⑤ 로 넘겨 '추가 검토 필요'가 나온다.
   (② 전처리 실패만 예외 — 파일 자체를 못 읽은 경우)
+- ③ 경로 일부 실패, ④ 검색 실패처럼 '보지 못한 부분'이 있으면 '특이 위험 미발견'으로 끝내지 않고
+  '추가 검토 필요'로 바꾸고 이유를 verdict.notes 에 남긴다 (⑥ 결재 스냅샷에도 남도록).
 
 사용법 (저장소 루트에서):
     python backend/pipeline.py 이미지.png [--date 2026-08-15] [--text "문구"] [--no-ocr] [--out 결과.json]
@@ -15,6 +17,7 @@ import argparse
 import json
 import logging
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -35,6 +38,32 @@ from s4_retrieve.retrieve import ocr_texts_from, retrieve  # noqa: E402
 from s5_judge.judge import JudgeMeta, judge  # noqa: E402
 
 log = logging.getLogger("pipeline")
+
+# ④ 검색기는 전역 캐시를 쓰고 Supabase 변경을 반영할 때 문서 목록을 바꾼다. /analyze 동시 요청이 겹치면
+# 목록이 꼬일 수 있어서 검색은 한 번에 하나씩 (데워진 뒤 1회 약 4초)
+_RETRIEVE_LOCK = threading.Lock()
+
+# ④ warnings 중 '검색을 못 했다'는 뜻인 것. Supabase 반영 실패는 로컬 항목으로 검색은 했으므로 제외
+_RETRIEVE_FAILED = ("검색 인덱스 로드 실패", "검색 중 오류")
+NO_RISK = "특이 위험 미발견"
+
+
+def _detect_path_errors(trace: list[dict]) -> list[str]:
+    """③ 전체 점검·한국 특화 중 실패한 경로 (확대 재확인 실패는 앞 묘사가 남으므로 제외)."""
+    return [f"③ {t['step']} 경로 실패: {t['error']}" for t in trace
+            if t.get("error") and not str(t.get("step", "")).startswith("zoom")]
+
+
+def _guard_verdict(verdict: dict, gaps: list[str]) -> None:
+    """보지 못한 부분이 있는데 '특이 위험 미발견'이면 '추가 검토 필요'로 바꾼다. 이유는 notes 에 남긴다."""
+    if not gaps:
+        return
+    verdict.setdefault("notes", []).extend(gaps)
+    if verdict.get("overall") == NO_RISK:
+        verdict["overall"] = "추가 검토 필요"
+        verdict["approver_summary"] = ("일부 단계가 실패해 확인하지 못한 부분이 있어 자동으로 '미발견'을 확정하지 않았습니다. "
+                                       "게시 전 담당자가 직접 검토해 주세요. (원래 요약: "
+                                       f"{verdict.get('approver_summary', '')})")
 
 
 def _ocr(doc: dict) -> list[str]:
@@ -88,6 +117,8 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
                 warnings.append(f"② OCR 실패, 모델이 읽은 글자로 진행: {type(e).__name__}: {e}")
                 log_fn(f"[②] OCR 실패: {e}")
     timings["ocr+detect"] = round(time.time() - t, 1)
+    gaps = _detect_path_errors(trace)
+    warnings += gaps
 
     if cands_dict is not None and ocr_lines:
         cands_dict["ocr_texts"] = _dedupe_texts([*ocr_lines, *cands_dict.get("ocr_texts", [])])
@@ -99,9 +130,12 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
         "candidates": (cands_dict or {}).get("candidates", []),
         "text": text, "date": post_date, "country": target_country,
     }
-    evidence = retrieve(payload)
+    with _RETRIEVE_LOCK:
+        evidence = retrieve(payload)
     timings["retrieve"] = round(time.time() - t, 1)
-    warnings += [f"④ {w}" for w in evidence.get("warnings", [])]
+    r_warn = [f"④ {w}" for w in evidence.get("warnings", [])]
+    warnings += r_warn
+    gaps += [w for w in r_warn if any(k in w for k in _RETRIEVE_FAILED)]
     log_fn(f"[④] 근거 {len(evidence.get('evidence', []))}건 ({timings['retrieve']}s)")
 
     # ⑤ 판결 (실패해도 예외 없이 '추가 검토 필요' Verdict)
@@ -110,6 +144,7 @@ def run(file_path: str | Path | None = None, *, preprocessed: Optional[dict] = N
     meta = JudgeMeta(upload_id=doc_id, text=text, post_date=post_date, channel=channel,
                      target_country=target_country, image_paths=[p["model_image"] for p in pages])
     verdict = json.loads(judge(meta, cands_dict, evidence, client=judge_client).model_dump_json())
+    _guard_verdict(verdict, gaps)
     timings["judge"] = round(time.time() - t, 1)
     timings["total"] = round(time.time() - t_all, 1)
     log_fn(f"[⑤] {verdict['overall']} · 지적 {len(verdict['findings'])}건 ({timings['judge']}s) "

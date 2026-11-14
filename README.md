@@ -23,7 +23,7 @@ SOS는 AI로 만든 마케팅 이미지·PDF가 한국의 역사·사회·문화
 
 - 단계 잇기: `backend/pipeline.py`의 `run()` 하나로 ②~⑤ 실행. ② OCR은 ③ 탐지와 동시에 돌린다.
 - 단계 사이 데이터 형식: `backend/shared/schemas/` (`preprocessed` · `candidates` · `evidence` · `verdict`)
-- 어느 단계가 실패해도 예외로 멈추지 않고 `warnings`에 이유를 남긴다. ③이 실패하면 후보 없이 ⑤로 넘어가 '추가 검토 필요'가 나온다. (② 전처리 실패만 오류로 응답 — 파일 자체를 못 읽은 경우)
+- 어느 단계가 실패해도 예외로 멈추지 않고 `warnings`에 이유를 남긴다. ③이 실패하면 후보 없이 ⑤로 넘어가 '추가 검토 필요'가 나온다. ③ 두 경로 중 하나나 ④ 검색이 실패해 보지 못한 부분이 있으면 '특이 위험 미발견'으로 끝내지 않고 '추가 검토 필요'로 바꾸며, 이유를 `verdict.notes`에 남긴다. (② 전처리 실패만 오류로 응답 — 파일 자체를 못 읽은 경우)
 
 ## 처리 흐름
 
@@ -119,14 +119,14 @@ multipart 필드:
 |---|---|---|
 | `file` | 예 | PDF 또는 이미지 |
 | `text` | | 마케팅 문구 |
-| `post_date` | | 게시일 `YYYY-MM-DD` (기념일 검색에 사용) |
+| `post_date` | | 게시일 `YYYY-MM-DD` (기념일 검색에 사용). 없는 날짜면 422 |
 | `channel` | | 게시 채널 (`현수막`, `옥외광고` 등 일부 채널은 위험도 상향) |
 | `target_country` | | 대상 국가, 기본 `KR` |
 
 응답: `{document_id, verdict, candidates, evidence, timings, warnings, approval_id}`
 
 - `verdict`: 결재 화면에 보여 줄 판결 (`backend/shared/schemas/verdict.py`)
-- `candidates[].bbox`: 0~1000 비율 좌표 `[y0, x0, y1, x1]`
+- `candidates`: ③ 탐지 결과 객체 `{request_id, pages, candidates, ocr_texts}`. 후보 목록은 `candidates.candidates[]`이고, 각 `bbox`는 0~1000 비율 좌표 `[y0, x0, y1, x1]`
 - `approval_id`: ⑥ 결재 대기 id. `SUPABASE_SECRET_KEY`가 없거나 등록에 실패하면 `null`이고 `warnings`에 이유가 남음
 
 ```bash
