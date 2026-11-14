@@ -83,6 +83,8 @@ button { font: inherit; }
 .inspect-button:hover { background: #c91f26; }
 .inspect-button span { margin-right: 8px; font-size: 22px; vertical-align: -2px; }
 .upload-notice { margin: 12px 0 0; color: #b22b30; font-size: 12px; line-height: 1.5; text-align: center; }
+.upload-notice.is-success { color: #21804a; }
+.inspect-button:disabled { cursor: wait; opacity: .7; }
 
 .context-card { padding: 39px 35px; }
 .section-kicker { margin: 0 0 16px; color: var(--red); font-size: 11px; font-weight: 800; letter-spacing: .16em; }
