@@ -1,0 +1,115 @@
+
+import json
+import uuid
+from pathlib import Path
+
+from .convert import convert_to_png
+from .resize import resize_image
+
+
+def preprocess(file_path, output_root="storage", dpi=200):
+    """
+    입력 파일을 페이지별 PNG로 변환하고
+    모델용 축소 이미지를 생성한다.
+
+    OCR은 별도로 실행하여 병렬 처리를 지원한다.
+    """
+    document_id = f"doc_{uuid.uuid4().hex[:12]}"
+    output_dir = Path(output_root) / document_id
+
+    original_dir = output_dir / "original"
+    model_dir = output_dir / "model"
+
+    original_paths = convert_to_png(
+        file_path,
+        original_dir,
+        dpi=dpi,
+    )
+
+    pages = []
+
+    for page_number, original_path in enumerate(
+        original_paths, start=1
+    ):
+        model_path = (
+            model_dir / f"page_{page_number:03d}_model.png"
+        )
+
+        info = resize_image(
+            original_path,
+            model_path,
+            max_size=1536,
+        )
+
+        pages.append({
+            "page_number": page_number,
+            "original_image": str(Path(original_path)),
+            "model_image": str(model_path),
+            "original_size": info["original_size"],
+            "model_size": info["resized_size"],
+            "ocr": None,
+        })
+
+    result = {
+        "document_id": document_id,
+        "pages": pages,
+    }
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    with open(
+        output_dir / "preprocessed.json",
+        "w",
+        encoding="utf-8",
+    ) as file:
+        json.dump(result, file, ensure_ascii=False, indent=2)
+
+    return result
+
+
+def run_document_ocr(preprocessed):
+
+    """
+    전처리가 끝난 문서에 OCR을 실행한다.
+
+    이미지 탐지와 별도 작업으로 실행할 수 있다.
+    """
+
+    if not preprocessed.get("pages"):
+        raise ValueError("OCR을 실행할 페이지가 없습니다.")
+    # OCR을 실행할 때만 PaddleOCR을 불러온다.
+    from .ocr import extract_text
+    from paddleocr import PaddleOCR
+
+    engine = PaddleOCR(
+        lang="korean",
+        use_doc_orientation_classify=False,
+        use_doc_unwarping=False,
+        use_textline_orientation=False,
+        enable_mkldnn=False,
+    )
+
+    for page in preprocessed["pages"]:
+        page["ocr"] = extract_text(
+            page["original_image"],
+            ocr_engine=engine,
+        )
+
+    output_dir = (
+        Path(preprocessed["pages"][0]["original_image"])
+        .parent.parent
+    )
+
+    with open(
+        output_dir / "ocr_result.json",
+        "w",
+        encoding="utf-8",
+    ) as file:
+        json.dump(
+            preprocessed,
+            file,
+            ensure_ascii=False,
+            indent=2,
+        )
+
+    return preprocessed
