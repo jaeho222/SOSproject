@@ -190,7 +190,10 @@ class Retriever:
                 evidence[eid] = {**item, "matched_from": [ref]}
 
         # 1) 표현 사전 — 글자 + 설명 모두
-        for ref, t in texts + descs:
+        # OCR이 단어 단위로 잘라 줘도 두 단어짜리 표현("책상에 탁")을 잡도록 이어 붙인 글자도 검사한다
+        ocr_lines = [t for r, t in texts if r.startswith("ocr_")]
+        joined = [("ocr_all", " ".join(ocr_lines))] if len(ocr_lines) > 1 else []
+        for ref, t in texts + descs + joined:
             for h in self.lexicon.match(t):
                 add(f"lex:{h['term']}", {
                     "id": f"lex:{h['term']}", "kind": "lexicon", "category": h["categories"],

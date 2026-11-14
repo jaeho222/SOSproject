@@ -78,3 +78,8 @@ def test_ocr_texts_from_preprocessed():
     texts = r4.ocr_texts_from(doc)
     assert texts == ["홍어 택배 특가", "오늘만"]
     assert "lex:홍어" in ids(r4.retrieve({"ocr_texts": texts}))
+
+
+def test_ocr_단어_단위로_잘려도_두_단어_표현을_잡는다():
+    out = r4.retrieve({"ocr_texts": ["탱크데이", "책상에", "탁!", "가방에", "쏙!"]})
+    assert "lex:책상에 탁" in ids(out, "lexicon")
