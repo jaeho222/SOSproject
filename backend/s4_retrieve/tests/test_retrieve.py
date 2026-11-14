@@ -94,3 +94,22 @@ def test_ocr_읽는_순서가_바뀌어도_표현을_잡는다():
 def test_부분_일치는_거른다():
     out = r4.retrieve({"ocr_texts": ["책상", "정리", "세트", "1억", "탁상", "달력"]})
     assert not ids(out, "lexicon")
+
+
+def test_날짜만_맞고_문구가_무관하면_사례는_붙이지_않는다():
+    out = r4.retrieve({"ocr_texts": ["책상", "정리", "세트", "서랍", "탁상", "달력", "5월 18일 입고"],
+                       "post_date": "2026-05-17"})
+    assert "cal:05-18" in ids(out, "calendar")
+    assert not ids(out, "case")
+    assert not ids(out, "lexicon")
+
+
+def test_인덱스가_없어도_예외_없이_기념일과_경고를_돌려준다(monkeypatch, tmp_path):
+    monkeypatch.setenv("RAG_INDEX", str(tmp_path / "없는폴더"))
+    monkeypatch.setattr(r4, "_retriever", None)
+    monkeypatch.setattr(r4, "_load_error", None)
+    out = r4.retrieve({"ocr_texts": ["탱크데이"], "post_date": "2026-05-17"})
+    assert "cal:05-18" in ids(out, "calendar")
+    assert out["warnings"] and "인덱스" in out["warnings"][0]
+    from s5_judge.inputs import parse_evidence
+    assert parse_evidence(out).evidence   # ⑤ 가 그대로 받는다

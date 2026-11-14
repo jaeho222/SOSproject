@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -25,7 +26,9 @@ from .rag.retriever import Retriever, _date_hit, _parse_date
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CALENDAR = Path(__file__).resolve().parent / "context_db" / "calendar.json"
 
+log = logging.getLogger(__name__)
 _retriever: Retriever | None = None
+_load_error: str | None = None
 _calendar: list[dict] | None = None
 
 
@@ -38,12 +41,38 @@ def index_dir() -> Path:
     return repo_path(os.environ.get("RAG_INDEX") or "storage/rag_index")
 
 
+def _load_retriever() -> Retriever | None:
+    """인덱스와 임베딩 모델은 처음 부를 때 한 번만 로드한다. 실패하면 이유를 기억해 두고 None."""
+    global _retriever, _load_error
+    if _retriever is None and _load_error is None:
+        try:
+            _retriever = Retriever(str(index_dir()))
+        except Exception as e:   # 인덱스 없음, 모델 로드 실패 등 — 파이프라인 전체를 멈추지 않는다
+            _load_error = f"{type(e).__name__}: {e}"
+            log.warning("④ 검색 인덱스를 불러오지 못해 사례·표현 검색 없이 진행합니다 — %s", _load_error)
+    return _retriever
+
+
 def retrieve(payload: dict) -> dict:
-    global _retriever
-    if _retriever is None:   # 인덱스와 임베딩 모델은 처음 부를 때 한 번만 로드
-        _retriever = Retriever(str(index_dir()))
-    out = _retriever.retrieve_json(payload)
-    out["evidence"] += calendar_hits(payload)
+    """검색이 실패해도 예외를 던지지 않는다. 그때는 기념일만 담고 "warnings"에 이유를 적어 돌려준다."""
+    warnings: list[str] = []
+    out = {"evidence": [], "category_vote": {}}
+    r = _load_retriever()
+    if r is None:
+        warnings.append(f"검색 인덱스 로드 실패: {_load_error}")
+    else:
+        try:
+            out = r.retrieve_json(payload)
+        except Exception as e:
+            log.exception("④ 검색 중 오류")
+            warnings.append(f"검색 중 오류: {type(e).__name__}: {e}")
+    try:
+        out["evidence"] += calendar_hits(payload)
+    except Exception as e:
+        log.exception("④ 기념일 조회 중 오류")
+        warnings.append(f"기념일 조회 오류: {type(e).__name__}: {e}")
+    if warnings:
+        out["warnings"] = warnings   # ⑤ 는 모르는 키를 무시한다
     return out
 
 
