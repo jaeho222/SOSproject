@@ -141,14 +141,9 @@
 .approval-detail p,
 .approval-suggestion p { margin: 8px 0; color: rgba(245, 245, 247, .86); font-size: 15px; line-height: 1.75; }
 
-.approval-suggestion {
-  margin: 22px 0 16px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: rgba(255, 69, 58, .08);
-  box-shadow: inset 3px 0 0 var(--apple-red);
-}
-.approval-suggestion strong { color: var(--apple-red); }
+/* 수정 제안: 색 띠·붉은 배경 없이 다른 항목과 같은 줄글. 글자만 조금 더 또렷하게 */
+.approval-suggestion { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.approval-suggestion p { color: var(--apple-text); }
 
 /* 최종 결재 */
 .approval-decision { margin-top: 36px; }
