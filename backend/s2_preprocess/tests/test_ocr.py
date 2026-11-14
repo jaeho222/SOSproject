@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from backend.s2_preprocess.ocr import extract_text
+from s2_preprocess.ocr import extract_text
 
 
 def test_korean_ocr(tmp_path):

@@ -1,9 +1,13 @@
 
 import json
+from pathlib import Path
 
 import pymupdf as fitz
+import pytest
+from PIL import Image, ImageDraw, ImageFont
 
-from backend.s2_preprocess import preprocess
+from s2_preprocess import preprocess, run_document_ocr
+from shared.schemas.preprocessed import PreprocessedDocument
 
 
 def test_preprocess_pipeline(tmp_path):
@@ -29,11 +33,9 @@ def test_preprocess_pipeline(tmp_path):
         assert page["model_size"][0] <= 1536
         assert page["model_size"][1] <= 1536
 
-    output_dir = (
-        tmp_path / "storage" / result["document_id"]
-    )
-
+    output_dir = tmp_path / "storage" / result["document_id"]
     json_path = output_dir / "preprocessed.json"
+
     assert json_path.exists()
 
     with open(json_path, encoding="utf-8") as file:
@@ -43,22 +45,34 @@ def test_preprocess_pipeline(tmp_path):
     assert len(saved["pages"]) == 2
 
 
-from PIL import Image, ImageDraw, ImageFont
+def get_korean_font(size=60):
+    font_paths = [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+        "C:/Windows/Fonts/malgun.ttf",
+        "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+    ]
 
-from backend.s2_preprocess import run_document_ocr
+    for path in font_paths:
+        if Path(path).is_file():
+            try:
+                return ImageFont.truetype(path, size)
+            except OSError:
+                continue
+
+    pytest.skip("사용 가능한 한국어 폰트가 없어 OCR 통합 테스트를 건너뜁니다.")
 
 
 def test_full_pipeline_with_ocr(tmp_path):
+    pytest.importorskip("paddleocr")
+
     # 1. 한국어 테스트 이미지 생성
     image_path = tmp_path / "poster.png"
 
     image = Image.new("RGB", (1000, 300), "white")
     draw = ImageDraw.Draw(image)
-
-    font = ImageFont.truetype(
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        60,
-    )
+    font = get_korean_font()
 
     draw.text(
         (100, 100),
@@ -87,11 +101,9 @@ def test_full_pipeline_with_ocr(tmp_path):
     assert "한국" in page["ocr"]["full_text"]
 
     # 5. JSON 저장 확인
-    output_dir = (
-        tmp_path / "storage" / result["document_id"]
-    )
-
+    output_dir = tmp_path / "storage" / result["document_id"]
     json_path = output_dir / "ocr_result.json"
+
     assert json_path.exists()
 
     with open(json_path, encoding="utf-8") as file:
@@ -99,9 +111,7 @@ def test_full_pipeline_with_ocr(tmp_path):
 
     assert saved["pages"][0]["ocr"] is not None
 
-    # OCR 결과가 공통 스키마와 호환되는지 검증
-    from backend.shared.schemas.preprocessed import PreprocessedDocument
-
+    # 6. 공통 스키마 검증
     document = PreprocessedDocument.model_validate(result)
 
     assert document.pages[0].ocr is not None

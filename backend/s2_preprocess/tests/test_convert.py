@@ -4,7 +4,7 @@ from PIL import Image
 import pytest
 
 
-from backend.s2_preprocess.convert import convert_to_png
+from s2_preprocess.convert import convert_to_png
 
 
 def test_jpg_to_png(tmp_path):

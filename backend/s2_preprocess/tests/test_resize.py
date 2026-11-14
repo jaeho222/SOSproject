@@ -1,7 +1,7 @@
 
 from PIL import Image
 
-from backend.s2_preprocess.resize import (
+from s2_preprocess.resize import (
     resize_image,
     bbox_to_original,
 )

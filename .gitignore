@@ -15,9 +15,9 @@ venv/
 # 비밀 값 — API 키는 절대 커밋 금지
 .env
 
-# 업로드·전처리 결과물
-storage/*
-!storage/.gitkeep
+# 루트 storage 내부 결과물 제외
+/storage/*
+!/storage/.gitkeep
 
-# backend 등 하위 디렉터리에 생성된 storage 폴더 제외
-/**/storage/
+# 하위 디렉터리의 storage 폴더 제외
+/*/**/storage/

@@ -1,8 +1,8 @@
 
 from PIL import Image
 
-from backend.s2_preprocess import preprocess
-from backend.shared.schemas.preprocessed import (
+from s2_preprocess import preprocess
+from shared.schemas.preprocessed import (
     PreprocessedDocument,
 )
 
