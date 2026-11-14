@@ -145,12 +145,17 @@ def judge(meta: JudgeMeta, candidates: Any, evidence: Any,
     """
     model = getattr(client, "model", None) or "claude-opus-5-5"
     effort = getattr(client, "effort", None) or "medium"
-    # 1) 앞 단계 응답 형식 검사 — 검색 실패를 '근거 0건'으로 읽지 않도록 모델 호출 전에 확인
+    # 1) 앞 단계 응답 형식 검사 — 검색·탐지 실패를 '0건'으로 읽지 않도록 모델 호출 전에 확인
+    if candidates is None and meta.image_paths:
+        return _fallback_verdict(meta, model, effort,
+                                 "앞 단계 입력 형식 오류: 이미지 자료인데 ③ 탐지 결과가 없음 (탐지 실패 가능)")
     try:
         cands = parse_candidates(candidates)
         evid = parse_evidence(evidence)
     except InputFormatError as e:
         return _fallback_verdict(meta, model, effort, f"앞 단계 입력 형식 오류: {e}")
+    except Exception as e:  # 안전망: 변환 중 예상 못 한 오류도 밖으로 던지지 않는다
+        return _fallback_verdict(meta, model, effort, f"앞 단계 입력 형식 오류: {type(e).__name__}: {e}")
 
     # 2) 모델 호출
     try:

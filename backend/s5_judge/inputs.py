@@ -33,9 +33,21 @@ def _as_dict(raw: Any, what: str) -> dict:
         raw = raw.model_dump()
     if not isinstance(raw, dict):
         raise InputFormatError(f"{what} 응답이 객체(dict)가 아님: {type(raw).__name__}")
-    if "error" in raw:
+    if raw.get("error"):  # "error": null 처럼 비어 있는 값은 오류가 아님
         raise InputFormatError(f"{what} 응답에 오류가 있음: {raw['error']}")
     return raw
+
+
+def _ocr_texts(raw: dict) -> list[str]:
+    """ocr_texts(목록) 또는 ocr_text(문자열)를 목록으로. 문자열을 글자 단위로 쪼개지 않는다."""
+    value = raw.get("ocr_texts", raw.get("ocr_text"))
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, list) and all(isinstance(t, str) for t in value):
+        return value
+    raise InputFormatError(f"③ 탐지 응답의 OCR 글자 형식이 틀림 (문자열 또는 문자열 목록이어야 함): {value!r:.80}")
 
 
 # ---------------------------------------------------------------------------
@@ -66,13 +78,22 @@ def parse_candidates(raw: Any) -> JudgeCandidates:
 
     필드 이름이 ③·④에서 조금씩 달라서(description/desc, sources/source, candidates/items) 둘 다 받는다.
     None은 '탐지 단계를 거치지 않음'(문구만 있는 자료)으로 보고 후보 0개로 받는다.
-    dict인데 후보 목록 키가 없거나 배열이 아니면 InputFormatError.
+    (이미지 자료인데 None이면 judge()가 '추가 검토 필요'로 막는다)
+    형식이 틀리면 어떤 경우든 InputFormatError 하나로 올린다.
     """
     if isinstance(raw, JudgeCandidates):
         return raw
     if raw is None:
         return JudgeCandidates()
-    raw = _as_dict(raw, "③ 탐지")
+    try:
+        return _parse_candidates_dict(_as_dict(raw, "③ 탐지"))
+    except InputFormatError:
+        raise
+    except Exception as e:  # id 누락, bbox 타입 오류 등 항목 안의 형식 오류
+        raise InputFormatError(f"③ 탐지 후보 형식 오류: {type(e).__name__}: {e}") from e
+
+
+def _parse_candidates_dict(raw: dict) -> JudgeCandidates:
     key = "candidates" if "candidates" in raw else "items" if "items" in raw else None
     if key is None:
         raise InputFormatError(f"③ 탐지 응답에 'candidates' 키가 없음 (받은 키: {sorted(raw)})")
@@ -90,11 +111,10 @@ def parse_candidates(raw: Any) -> JudgeCandidates:
             src = c.pop("source")
             c["sources"] = src if isinstance(src, list) else [src]
         out.append(JudgeCandidate(**c))
-    ocr = raw.get("ocr_texts") or ([raw["ocr_text"]] if raw.get("ocr_text") else [])
     return JudgeCandidates(
         request_id=str(raw.get("request_id") or raw.get("upload_id") or ""),
         candidates=out,
-        ocr_texts=list(ocr),
+        ocr_texts=_ocr_texts(raw),
     )
 
 

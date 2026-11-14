@@ -91,11 +91,47 @@ def test_empty_evidence_is_still_valid(clean):
     {"request_id": "r"},  # 후보 목록 키 없음
     {"candidates": None},
     {"candidates": ["문자열 후보"]},
+    # [리뷰 3차 P1] 항목 안의 형식 오류도 예외가 밖으로 나가면 안 된다
+    {"candidates": [{"description": "깃발"}]},  # id 없음
+    {"candidates": [{"id": "c1", "bbox": "0,0,1,1"}]},  # bbox 타입 오류
+    {"candidates": [], "ocr_texts": 3},  # OCR 형식 오류
 ])
 def test_broken_candidates_go_to_review(tankday, bad_candidates):
     meta, _, evid = tankday
-    v = judge(meta, bad_candidates, evid, client=FakeClient(_ok({"findings": []})))
+    client = FakeClient(_ok({"findings": []}))
+    v = judge(meta, bad_candidates, evid, client=client)  # 예외 없이 돌아와야 한다
     assert v.overall == "추가 검토 필요"
+    assert any("입력 형식 오류" in n for n in v.notes)
+    assert client.calls == []
+
+
+def test_ocr_text_string_is_not_split_into_characters():
+    """[리뷰 3차 P2] 문자열 OCR이 글자 단위로 쪼개지면 '홍어' 같은 표현을 놓친다."""
+    assert parse_candidates({"candidates": [], "ocr_texts": "홍어 특가"}).ocr_texts == ["홍어 특가"]
+    assert parse_candidates({"candidates": [], "ocr_text": "홍어 특가"}).ocr_texts == ["홍어 특가"]
+    assert parse_candidates({"candidates": [], "ocr_texts": ["a", "b"]}).ocr_texts == ["a", "b"]
+    assert parse_candidates({"candidates": []}).ocr_texts == []
+
+
+def test_null_error_key_is_not_an_error(tankday):
+    """[리뷰 3차 P3] "error": null 은 정상 응답."""
+    meta, cands, evid = tankday
+    v = judge(meta, {**cands, "error": None}, {**evid, "error": None},
+              client=FakeClient(_ok({"findings": [], "approver_summary": "없음"})))
+    assert v.overall == "특이 위험 미발견"
+
+
+def test_image_material_without_detect_result_goes_to_review(tankday, tmp_path):
+    """[리뷰 3차 P3] 이미지 자료인데 ③ 결과가 None이면 탐지 실패일 수 있다."""
+    meta, _, evid = tankday
+    img = tmp_path / "page0.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n")
+    meta.image_paths = [str(img)]
+    client = FakeClient(_ok({"findings": []}))
+    v = judge(meta, None, evid, client=client)
+    assert v.overall == "추가 검토 필요"
+    assert any("③ 탐지 결과가 없음" in n for n in v.notes)
+    assert client.calls == []
 
 
 def test_no_detect_stage_means_zero_candidates():
