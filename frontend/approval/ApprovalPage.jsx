@@ -1,5 +1,6 @@
 
 import { useState } from 'react'
+import UploadPreview from './UploadPreview.jsx'
 import './approval.css'
 
 // ⑤ Verdict와 ⑥ approvals 테이블을 결합한 테스트 데이터
@@ -69,6 +70,13 @@ export default function ApprovalPage({
   const [comment, setComment] = useState('')
   const [message, setMessage] = useState('')
   const [processing, setProcessing] = useState(false)
+  const [active, setActive] = useState(null)   // 이미지 박스 ↔ 세부 항목 강조
+
+  // 이미지의 박스를 누르면 그 항목으로 부드럽게 내려간다
+  const selectFinding = (n) => {
+    setActive(n)
+    document.getElementById(`finding-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
 
   const verdict = approval.verdict_snapshot
   const findings = verdict.findings ?? []
@@ -143,6 +151,19 @@ export default function ApprovalPage({
           )}
         </section>
 
+        <section className="approval-panel approval-preview">
+          <p className="approval-eyebrow">REVIEWED IMAGE</p>
+          <UploadPreview
+            documentId={verdict.upload_id}
+            findings={findings}
+            active={active}
+            onSelect={selectFinding}
+          />
+          {findings.length > 0 && (
+            <p className="approval-meta">번호 박스는 아래 검토 항목의 위치입니다. 박스를 누르면 해당 항목으로 이동합니다.</p>
+          )}
+        </section>
+
         <section className="approval-findings">
           <h2>세부 검토 결과</h2>
 
@@ -151,14 +172,23 @@ export default function ApprovalPage({
               검토 항목이 없습니다. 전체 판결 요약을 확인해 주세요.
             </div>
           ) : (
-            findings.map((finding) => (
-              <article className="approval-panel approval-finding" key={finding.id}>
+            findings.map((finding, index) => (
+              <article
+                className={`approval-panel approval-finding${active === index ? ' is-active' : ''}`}
+                key={finding.id}
+                id={`finding-${index}`}
+                onMouseEnter={() => setActive(index)}
+                onMouseLeave={() => setActive(null)}
+              >
                 <div className="approval-finding-top">
                   <div>
                     <span className="approval-finding-status">
                       {finding.status}
                     </span>
-                    <h3>{finding.title}</h3>
+                    <h3>
+                      <span className={`approval-finding-num risk-${finding.risk_level}`}>{index + 1}</span>
+                      {finding.title}
+                    </h3>
                   </div>
                   <span className={`approval-risk risk-${finding.risk_level}`}>
                     위험도 {riskLabels[finding.risk_level] ?? finding.risk_level}
@@ -177,18 +207,18 @@ export default function ApprovalPage({
 
                 <div className="approval-detail">
                   <strong>발견 위치</strong>
-                  {finding.locations?.length ? (
-                    finding.locations.map((location, index) => (
-                      <p key={`${location.candidate_id}-${index}`}>
-                        {typeof location.page === 'number'
-                            ? `${location.page + 1}페이지`
-                            : '페이지 정보 없음'} · 후보 {location.candidate_id}
-                        {location.bbox && ' · 영역 좌표 있음'}
+                  {(() => {
+                    // 후보 아이디 대신 '이미지의 N번 박스'로 알려 준다
+                    const boxed = (finding.locations ?? []).filter((l) => Array.isArray(l.bbox))
+                    if (!boxed.length) return <p>위치 정보 없음 (이미지 전체를 기준으로 판단)</p>
+                    const pages = [...new Set(boxed.map((l) => l.page).filter((p) => typeof p === 'number'))]
+                    return (
+                      <p>
+                        이미지의 {index + 1}번 박스 · {boxed.length}곳
+                        {pages.length > 0 && ` · ${pages.map((p) => `${p + 1}쪽`).join(', ')}`}
                       </p>
-                    ))
-                  ) : (
-                    <p>위치 정보 없음</p>
-                  )}
+                    )
+                  })()}
                 </div>
 
                 <div className="approval-detail">

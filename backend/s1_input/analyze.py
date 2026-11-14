@@ -21,20 +21,30 @@ POST /analyze (multipart)
     - stages[]: {key, label, status(pending|running|done|warn|error|skipped), seconds, detail}
     - result: 끝나면 POST /analyze 응답과 같은 모양
   작업은 서버 메모리에만 있다 (재시작하면 사라짐, 최근 100개만 보관).
+
+결재 화면에 검사한 이미지를 보여 줄 때:
+  GET /api/uploads/{document_id}               {document_id, pages: [{page, width, height}]} (page 는 0부터, 판결 locations 와 같게)
+  GET /api/uploads/{document_id}/pages/{page}  그 쪽의 모델 입력용 이미지 (PNG)
+  bbox(0~1000 비율)는 이 이미지 크기에 그대로 맞춰 그리면 된다.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 import threading
 import time
 import uuid
 from datetime import date
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
+from backend.s1_input import api as _input_api
 from backend.s1_input.api import upload_document
 
 router = APIRouter(tags=["analyze"])
@@ -159,6 +169,46 @@ def analysis_status(job_id: str) -> dict:
     if job is None:
         raise HTTPException(status_code=404, detail="분석 작업을 찾을 수 없습니다 (서버가 다시 시작됐을 수 있습니다).")
     return _public(job)
+
+
+# ---------------------------------------------------------------- 검사한 이미지 (결재 화면용)
+
+_DOC_ID = re.compile(r"^doc_[0-9a-f]{6,64}$")
+_NO_UPLOAD = "검사한 이미지를 찾을 수 없습니다."
+
+
+def _upload_pages(document_id: str) -> tuple:
+    """저장소의 ② 전처리 결과에서 쪽 목록을 읽는다. 아이디 모양이 다르거나 없으면 404."""
+    if not _DOC_ID.fullmatch(document_id):
+        raise HTTPException(status_code=404, detail=_NO_UPLOAD)
+    root = _input_api._storage_dir().resolve()   # ① 업로드와 같은 저장소
+    meta = root / document_id / "preprocessed.json"
+    if not meta.is_file():
+        raise HTTPException(status_code=404, detail=_NO_UPLOAD)
+    return root, json.loads(meta.read_text(encoding="utf-8")).get("pages", [])
+
+
+@router.get("/api/uploads/{document_id}")
+def upload_info(document_id: str) -> dict:
+    _, pages = _upload_pages(document_id)
+    out = []
+    for p in sorted(pages, key=lambda x: x["page_number"]):
+        w, h = p.get("model_size") or p.get("original_size") or (None, None)
+        out.append({"page": p["page_number"] - 1, "width": w, "height": h})
+    return {"document_id": document_id, "pages": out}
+
+
+@router.get("/api/uploads/{document_id}/pages/{page}")
+def upload_page(document_id: str, page: int) -> FileResponse:
+    root, pages = _upload_pages(document_id)
+    hit = next((p for p in pages if p["page_number"] - 1 == page), None)
+    if hit is None:
+        raise HTTPException(status_code=404, detail=_NO_UPLOAD)
+    path = Path(hit.get("model_image") or hit["original_image"]).resolve()
+    # 저장소 밖 파일은 내주지 않는다 (preprocessed.json 경로가 바뀌었거나 조작된 경우)
+    if root not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail=_NO_UPLOAD)
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=3600"})
 
 
 def _valid_date(v: Optional[str]) -> Optional[str]:

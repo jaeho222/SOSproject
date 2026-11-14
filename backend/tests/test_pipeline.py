@@ -456,3 +456,43 @@ def test_job_rejects_bad_input_before_starting(client):
 
 def test_unknown_job_is_404(client):
     assert client.get("/analyze/jobs/nope").status_code == 404
+
+
+# ---------------------------------------------------------------- 검사한 이미지 (결재 화면용)
+
+def _stored(tmp_path, doc_id="doc_abc123"):
+    import json as _json
+    d = tmp_path / doc_id / "model"
+    d.mkdir(parents=True)
+    img = d / "page_001_model.png"
+    Image.new("RGB", (40, 30), "white").save(img)
+    (tmp_path / doc_id / "preprocessed.json").write_text(_json.dumps({
+        "document_id": doc_id,
+        "pages": [{"page_number": 1, "original_image": str(img), "model_image": str(img),
+                   "original_size": [40, 30], "model_size": [40, 30], "ocr": None}]}), encoding="utf-8")
+    return doc_id
+
+
+def test_upload_image_info_and_page(client, tmp_path):
+    doc_id = _stored(tmp_path)
+    info = client.get(f"/api/uploads/{doc_id}").json()
+    assert info == {"document_id": doc_id, "pages": [{"page": 0, "width": 40, "height": 30}]}
+    r = client.get(f"/api/uploads/{doc_id}/pages/0")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert client.get(f"/api/uploads/{doc_id}/pages/1").status_code == 404
+
+
+def test_upload_image_rejects_bad_ids_and_outside_paths(client, tmp_path):
+    import json as _json
+    assert client.get("/api/uploads/..%2F..%2Fetc").status_code == 404
+    assert client.get("/api/uploads/doc_zzz/pages/0").status_code == 404
+    assert client.get("/api/uploads/doc_abcdef").status_code == 404          # 없는 문서
+    # preprocessed.json 이 저장소 밖 파일을 가리키면 내주지 않는다
+    doc_id = _stored(tmp_path, "doc_def456")
+    meta = tmp_path / doc_id / "preprocessed.json"
+    data = _json.loads(meta.read_text(encoding="utf-8"))
+    outside = tmp_path.parent / "outside.png"
+    Image.new("RGB", (5, 5)).save(outside)
+    data["pages"][0]["model_image"] = str(outside)
+    meta.write_text(_json.dumps(data), encoding="utf-8")
+    assert client.get(f"/api/uploads/{doc_id}/pages/0").status_code == 404
