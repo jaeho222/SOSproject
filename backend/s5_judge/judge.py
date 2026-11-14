@@ -26,10 +26,17 @@ if str(BACKEND) not in sys.path:
 from shared.schemas.verdict import Verdict  # noqa: E402
 
 from s5_judge.clients.claude import ClaudeJudgeClient, JudgeClient  # noqa: E402
-from s5_judge.inputs import JudgeCandidates, JudgeEvidence, parse_candidates, parse_evidence  # noqa: E402
+from s5_judge.inputs import (  # noqa: E402
+    InputFormatError, JudgeCandidates, JudgeEvidence, parse_candidates, parse_evidence,
+)
 from s5_judge.verify import verify  # noqa: E402
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "judge.md"
+# 판결 프롬프트의 <탐지_후보>에 넣는 ③ 필드 (PR #5 리뷰에서 ③ 담당과 맞춤)
+PROMPT_CANDIDATE_FIELDS = {
+    "id", "category", "description", "text", "sources", "page", "bbox",
+    "small_detail", "certain", "zoom_note",
+}
 MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 
 _LEVEL = {"type": "string", "enum": ["high", "medium", "low"]}
@@ -106,7 +113,9 @@ def build_content(meta: JudgeMeta, candidates: JudgeCandidates, evidence: JudgeE
         "대상 국가": meta.target_country,
         "이미지 OCR": candidates.ocr_texts,
     }
-    cand = [c.model_dump(exclude={"crop_path"}, exclude_none=True) for c in candidates.candidates]
+    # 판결 모델에는 ③이 '보이는 것'으로 기록한 필드만 넘긴다 (허용 목록).
+    # search_hints처럼 ④ 검색용 해석 필드는 판결 근거로 쓰지 않는다 (판결은 RAG 근거로만).
+    cand = [c.model_dump(include=PROMPT_CANDIDATE_FIELDS, exclude_none=True) for c in candidates.candidates]
     evid = [e.model_dump(exclude={"score"}, exclude_none=True) for e in evidence.evidence]
     content.append({
         "type": "text",
@@ -143,13 +152,24 @@ def judge(meta: JudgeMeta, candidates: Any, evidence: Any,
     """
     model = getattr(client, "model", None) or "claude-opus-5-5"
     effort = getattr(client, "effort", None) or "medium"
+    # 1) 앞 단계 응답 형식 검사 — 검색·탐지 실패를 '0건'으로 읽지 않도록 모델 호출 전에 확인
+    if candidates is None and meta.image_paths:
+        return _fallback_verdict(meta, model, effort,
+                                 "앞 단계 입력 형식 오류: 이미지 자료인데 ③ 탐지 결과가 없음 (탐지 실패 가능)")
+    try:
+        cands = parse_candidates(candidates)
+        evid = parse_evidence(evidence)
+    except InputFormatError as e:
+        return _fallback_verdict(meta, model, effort, f"앞 단계 입력 형식 오류: {e}")
+    except Exception as e:  # 안전망: 변환 중 예상 못 한 오류도 밖으로 던지지 않는다
+        return _fallback_verdict(meta, model, effort, f"앞 단계 입력 형식 오류: {type(e).__name__}: {e}")
+
+    # 2) 모델 호출
     try:
         client = client or ClaudeJudgeClient()
         model, effort = client.model, client.effort
-        cands = parse_candidates(candidates)
-        evid = parse_evidence(evidence)
         result = client.complete(load_system_prompt(), build_content(meta, cands, evid), JUDGE_OUTPUT_SCHEMA)
-    except Exception as e:  # 입력 형식 오류, 이미지 파일 없음, 재시도 소진 후 타임아웃·연결 실패 등
+    except Exception as e:  # 이미지 파일 없음, 키 누락, 재시도 소진 후 타임아웃·연결 실패 등
         return _fallback_verdict(meta, model, effort, f"판결 호출 실패: {type(e).__name__}: {e}")
 
     if result.stop_reason == "refusal":
