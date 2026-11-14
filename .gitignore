@@ -21,3 +21,13 @@ venv/
 
 # 하위 디렉터리의 storage 폴더 제외
 /*/**/storage/
+.runtime-deps/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+.coverage
+coverage.xml
+*.log
+.DS_Store
+Thumbs.db
