@@ -1,0 +1,7 @@
+# RAG 인덱스 (용량 큼, 각자 빌드)
+rag_module/index/
+*.npy
+*.npz
+*.pkl
+# 원본 혐오표현 데이터셋
+rag_module/data/raw/
