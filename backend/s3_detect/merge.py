@@ -1,7 +1,7 @@
 """③ 탐지 — 이주호: 후보 합치기
 
 두 경로(전체 점검 · 한국 특화)가 같은 요소를 찾았으면 하나로 합치고, 어느 경로가 찾았는지 남긴다.
-- 둘 다 bbox 가 있으면: 같은 분류이고 겹치는 정도(IoU)가 기준 이상이면 같은 요소
+- 둘 다 bbox 가 있으면: 같은 분류이고 겹치는 정도(IoU)가 기준 이상이거나, 중심이 가깝고 크기가 비슷하면 같은 요소
 - 글자 요소면: 공백·특수문자를 뺀 글자가 같으면 같은 요소
 """
 from __future__ import annotations
@@ -11,6 +11,7 @@ import re
 from shared.schemas.candidates import Candidate, Category
 
 IOU_SAME = 0.4
+CENTER_NEAR = 60      # 0~1000 기준
 
 
 def iou(a: list[int] | None, b: list[int] | None) -> float:
@@ -34,7 +35,22 @@ def _same(a: Candidate, b: Candidate) -> bool:
     ta, tb = _norm_text(a.text), _norm_text(b.text)
     if ta and tb and (ta == tb or ta in tb or tb in ta):
         return True
-    return a.category == b.category and iou(a.bbox, b.bbox) >= IOU_SAME
+    if a.category != b.category:
+        return False
+    return iou(a.bbox, b.bbox) >= IOU_SAME or _near(a.bbox, b.bbox)
+
+
+def _near(a: list[int] | None, b: list[int] | None) -> bool:
+    """중심이 가깝고 크기가 비슷하면 같은 요소. EXAONE bbox 는 세로로 ~50 어긋나서 작은 요소는 IoU 가 0이 된다
+    (합성 포스터 깃발: Carbon [916,874,956,950] vs EXAONE [863,870,913,956])."""
+    if not a or not b:
+        return False
+    cy = lambda r: (r[0] + r[2]) / 2
+    cx = lambda r: (r[1] + r[3]) / 2
+    if abs(cy(a) - cy(b)) > CENTER_NEAR or abs(cx(a) - cx(b)) > CENTER_NEAR:
+        return False
+    ha, hb, wa, wb = a[2] - a[0], b[2] - b[0], a[3] - a[1], b[3] - b[1]
+    return min(ha, hb) * 2 >= max(ha, hb) and min(wa, wb) * 2 >= max(wa, wb)   # 크기 2배 이내
 
 
 def _union(xs: list, ys: list) -> list:

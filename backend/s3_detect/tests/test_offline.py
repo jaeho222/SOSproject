@@ -48,3 +48,17 @@ def test_merge_same_element_from_two_paths():
     out = merge([a, b])
     assert len(out) == 2
     assert out[0].sources == [Source.carbon, Source.exaone]
+
+
+def test_merge_shifted_small_symbol():
+    """EXAONE 깃발 bbox 가 세로로 밀려 IoU 0 이어도 같은 요소로 합친다."""
+    out = merge([[_c(Source.carbon, Category.symbol, [916, 874, 956, 950])],
+                 [_c(Source.exaone, Category.symbol, [863, 870, 913, 956])]])
+    assert len(out) == 1
+
+
+def test_merge_keeps_distinct_objects():
+    """원통 3개 묶음(Carbon)과 왼쪽 원통 하나(EXAONE)는 다른 요소로 둔다."""
+    out = merge([[_c(Source.carbon, Category.object, [345, 155, 630, 857])],
+                 [_c(Source.exaone, Category.object, [342, 156, 608, 289])]])
+    assert len(out) == 2
