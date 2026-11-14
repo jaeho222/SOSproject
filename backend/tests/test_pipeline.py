@@ -1,0 +1,210 @@
+"""②~⑤ 연결(pipeline.run)과 POST /analyze 오프라인 테스트 — 모델·OCR·검색 호출은 가짜로 바꾼다.
+
+저장소 루트에서: python -m pytest backend/tests
+"""
+from __future__ import annotations
+
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from backend import pipeline
+from backend.s1_input import analyze as analyze_mod
+from backend.s1_input import api as upload_api
+from backend.s1_input.server import app
+from s3_detect.detect import DetectError
+from shared.schemas.candidates import Candidate, Candidates, Category, PageScene, Source
+from shared.schemas.verdict import Verdict
+
+
+def _doc(tmp_path, pages=1):
+    out = []
+    for i in range(1, pages + 1):
+        p = tmp_path / f"page_{i}.png"
+        Image.new("RGB", (40, 30), "white").save(p)
+        out.append({"page_number": i, "original_image": str(p), "model_image": str(p),
+                    "original_size": [40, 30], "model_size": [40, 30], "ocr": None})
+    return {"document_id": "doc_test", "pages": out}
+
+
+def _cands(doc_id="doc_test"):
+    return Candidates(request_id=doc_id, pages=[PageScene(scene="테스트 장면")],
+                      candidates=[Candidate(id="p0-c1", category=list(Category)[0], description="붉은 원",
+                                            text="5/18", bbox=[0, 0, 100, 100], sources=[Source.carbon],
+                                            search_hints=["욱일기"])],
+                      ocr_texts=["모델이 읽은 글자"])
+
+
+def _verdict(upload_id="doc_test", overall="위험 후보"):
+    return Verdict(upload_id=upload_id, overall=overall, approver_summary="요약", model="fake", effort="low")
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    """③ ④ ⑤ 와 OCR 을 가짜로 바꾸고, 받은 인자를 기록한다."""
+    rec = {}
+
+    def detect(doc, **kw):
+        rec["detect_doc"] = doc
+        return _cands(doc["document_id"]), [{"step": "general"}]
+
+    def retrieve(payload):
+        rec["retrieve"] = payload
+        return {"evidence": [{"id": "db:case:0", "kind": "case"}], "category_vote": {}}
+
+    def judge(meta, candidates, evidence, client=None):
+        rec["judge"] = (meta, candidates, evidence)
+        return _verdict(meta.upload_id)
+
+    monkeypatch.setattr(pipeline, "detect_document", detect)
+    monkeypatch.setattr(pipeline, "retrieve", retrieve)
+    monkeypatch.setattr(pipeline, "judge", judge)
+    monkeypatch.setattr(pipeline, "_ocr", lambda doc: ["OCR 줄", "모델이 읽은 글자"])
+    return rec
+
+
+def test_run_passes_each_stage_output_to_the_next(tmp_path, calls):
+    res = pipeline.run(preprocessed=_doc(tmp_path, pages=2), text="문구", post_date="2026-05-18",
+                       channel="SNS", log_fn=lambda *a: None)
+
+    assert set(res) >= {"document_id", "candidates", "evidence", "verdict", "timings", "warnings"}
+    assert res["warnings"] == []
+    # OCR 줄이 앞에 오고, 같은 글자는 한 번만
+    assert res["candidates"]["ocr_texts"] == ["OCR 줄", "모델이 읽은 글자"]
+    # ④ 는 ③ 후보와 게시 정보를 받는다
+    p = calls["retrieve"]
+    assert [c["id"] for c in p["candidates"]] == ["p0-c1"]
+    assert p["text"] == "문구" and p["date"] == "2026-05-18" and p["country"] == "KR"
+    # ⑤ 는 쪽 순서대로 축소본 경로와 ④ 출력을 받는다
+    meta, cands, evid = calls["judge"]
+    assert meta.upload_id == "doc_test" and meta.channel == "SNS"
+    assert meta.image_paths == [pg["model_image"] for pg in _doc(tmp_path, pages=2)["pages"]]
+    assert evid["evidence"][0]["id"] == "db:case:0"
+    assert res["verdict"]["overall"] == "위험 후보"
+    assert {"preprocess", "detect", "retrieve", "judge", "total"} <= set(res["timings"])
+
+
+def test_detect_failure_goes_to_judge_without_candidates(tmp_path, calls, monkeypatch):
+    def boom(doc, **kw):
+        raise DetectError("0쪽 탐지 실패 — 전체 점검: 타임아웃")
+    monkeypatch.setattr(pipeline, "detect_document", boom)
+
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)
+
+    assert res["candidates"] is None
+    assert calls["judge"][1] is None          # ⑤ 가 '추가 검토 필요'로 막을 수 있게 None 그대로
+    assert calls["retrieve"]["ocr_texts"] == ["OCR 줄", "모델이 읽은 글자"]   # OCR 글자로는 검색
+    assert any(w.startswith("③ 탐지 실패") for w in res["warnings"])
+
+
+def test_unexpected_detect_error_is_not_raised(tmp_path, calls, monkeypatch):
+    monkeypatch.setattr(pipeline, "detect_document", lambda doc, **kw: 1 / 0)
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)
+    assert res["candidates"] is None
+    assert any("ZeroDivisionError" in w for w in res["warnings"])
+
+
+def test_ocr_failure_keeps_model_text(tmp_path, calls, monkeypatch):
+    def boom(doc):
+        raise ImportError("paddleocr 없음")
+    monkeypatch.setattr(pipeline, "_ocr", boom)
+
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)
+
+    assert res["candidates"]["ocr_texts"] == ["모델이 읽은 글자"]
+    assert any(w.startswith("② OCR 실패") for w in res["warnings"])
+
+
+def test_ocr_off_skips_ocr(tmp_path, calls, monkeypatch):
+    monkeypatch.setattr(pipeline, "_ocr", lambda doc: pytest.fail("OCR 이 불리면 안 됨"))
+    pipeline.run(preprocessed=_doc(tmp_path), ocr=False, log_fn=lambda *a: None)
+
+
+def test_retrieve_warnings_are_surfaced(tmp_path, calls, monkeypatch):
+    monkeypatch.setattr(pipeline, "retrieve",
+                        lambda payload: {"evidence": [], "category_vote": {}, "warnings": ["검색 인덱스 로드 실패"]})
+    res = pipeline.run(preprocessed=_doc(tmp_path), log_fn=lambda *a: None)
+    assert "④ 검색 인덱스 로드 실패" in res["warnings"]
+
+
+# ---------------------------------------------------------------- POST /analyze
+
+@pytest.fixture
+def client(tmp_path, calls, monkeypatch):
+    monkeypatch.setattr(upload_api, "_storage_dir", lambda: tmp_path)
+    monkeypatch.setattr(upload_api, "preprocess", lambda path, output_root=None: _doc(tmp_path))
+    monkeypatch.delenv("SUPABASE_SECRET_KEY", raising=False)
+    return TestClient(app)
+
+
+def _png_bytes():
+    buf = io.BytesIO()
+    Image.new("RGB", (10, 10), "white").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_analyze_returns_verdict_and_stage_outputs(client, calls):
+    r = client.post("/analyze", files={"file": ("a.png", _png_bytes(), "image/png")},
+                    data={"post_date": "2026-05-18", "text": "문구"})
+
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"document_id", "candidates", "evidence", "verdict", "timings", "warnings", "approval_id"}
+    Verdict(**body["verdict"])                     # ⑥ 이 받는 형식 그대로
+    assert body["candidates"]["candidates"][0]["bbox"] == [0, 0, 100, 100]
+    assert calls["retrieve"]["date"] == "2026-05-18" and calls["retrieve"]["text"] == "문구"
+    # 결재 키가 없으면 등록은 건너뛰고 이유를 남긴다
+    assert body["approval_id"] is None
+    assert any("SUPABASE_SECRET_KEY" in w for w in body["warnings"])
+
+
+def test_analyze_empty_form_fields_become_none(client, calls):
+    r = client.post("/analyze", files={"file": ("a.png", _png_bytes(), "image/png")},
+                    data={"post_date": "", "text": "", "target_country": ""})
+    assert r.status_code == 200
+    assert calls["retrieve"]["date"] is None and calls["retrieve"]["text"] is None
+    assert calls["retrieve"]["country"] == "KR"
+
+
+def test_analyze_rejects_unsupported_file(client, calls):
+    r = client.post("/analyze", files={"file": ("a.json", b"{}", "application/json")})
+    assert r.status_code == 400
+    assert "judge" not in calls
+
+
+def test_analyze_registers_approval_when_key_set(client, monkeypatch):
+    import backend.s6_approval.db as db
+
+    seen = {}
+
+    def create(verdict):
+        seen["verdict"] = verdict
+        return {"id": "11111111-1111-1111-1111-111111111111"}
+
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test")
+    monkeypatch.setattr(db, "create_approval", create)
+
+    r = client.post("/analyze", files={"file": ("a.png", _png_bytes(), "image/png")})
+
+    assert r.json()["approval_id"] == "11111111-1111-1111-1111-111111111111"
+    # 응답 전체가 아니라 verdict 만 등록 (⑥ 은 backend.shared 경로로 import 하므로 이름·필드로 확인)
+    assert type(seen["verdict"]).__name__ == "Verdict" and seen["verdict"].upload_id == "doc_test"
+
+
+def test_analyze_approval_failure_keeps_verdict(client, monkeypatch):
+    import backend.s6_approval.db as db
+
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "test")
+    monkeypatch.setattr(db, "create_approval", lambda v: (_ for _ in ()).throw(RuntimeError("DB 연결 실패")))
+
+    body = client.post("/analyze", files={"file": ("a.png", _png_bytes(), "image/png")}).json()
+
+    assert body["approval_id"] is None and body["verdict"]["overall"] == "위험 후보"
+    assert any(w.startswith("⑥ 결재 등록 실패") for w in body["warnings"])
+
+
+def test_approval_routes_are_mounted():
+    paths = set(TestClient(app).get("/openapi.json").json()["paths"])
+    assert {"/upload", "/analyze", "/health", "/api/approvals", "/api/approvals/{approval_id}"} <= paths

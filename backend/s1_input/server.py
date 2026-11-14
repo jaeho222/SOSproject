@@ -1,5 +1,7 @@
 """Standalone FastAPI app for the input upload service."""
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -16,6 +18,15 @@ app.add_middleware(
 )
 app.include_router(input_router)
 app.include_router(analyze_router)
+
+# ⑥ 결재 API (/api/approvals …) 를 같은 서버·포트에 붙인다. supabase 가 안 깔려 있으면 결재만 빠지고 서버는 뜬다.
+try:
+    from backend.s6_approval.api import app as approval_app
+
+    app.router.routes.extend(r for r in approval_app.router.routes
+                             if getattr(r, "path", "").startswith("/api/approvals"))
+except ImportError as exc:
+    logging.getLogger(__name__).warning("⑥ 결재 API 비활성: %s", exc)
 
 
 @app.get("/health")
