@@ -54,8 +54,8 @@ def recheck(c: Candidate, original: Image.Image, overview_png: bytes, effort: st
     out.sources = list(dict.fromkeys([*out.sources, Source.zoom]))
     out.certain = bool(res.get("certain"))
     out.search_hints = list(dict.fromkeys([*out.search_hints, *res.get("search_hints", [])]))
-    if res.get("text") and not out.text:
-        out.text = res["text"]
+    if res.get("text") and (not out.text or not res.get("matches_previous")):
+        out.text = res["text"]          # 앞 묘사와 다르면 확대본에서 읽은 글자가 맞다
     if res.get("matches_previous"):
         out.zoom_note = f"확대 확인: {res['description']}"
     else:

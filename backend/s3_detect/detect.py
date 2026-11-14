@@ -1,6 +1,6 @@
 """③ 탐지 — 이주호: Carbon · EXAONE 병렬
 
-1. 전체 점검 (Carbon low) 과 한국 특화 점검 (EXAONE, 안 되면 Carbon + 한국 특화 프롬프트) 을 병렬로
+1. 전체 점검 (Carbon low) 과 한국 특화 점검 (Carbon + 한국 특화 프롬프트, --exaone 이면 EXAONE) 을 병렬로
 2. 후보 합치기
 3. 작은 디테일이거나 불확실한 후보는 원본에서 잘라 Carbon 으로 재확인 (병렬, ZOOM_EFFORT)
 
@@ -13,6 +13,8 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
+import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +35,10 @@ MAX_ZOOM = 6           # 한 쪽에서 확대 재확인할 최대 후보 수
 # 확대 재확인 effort. 합성 포스터 깃발(줄 8개) 기준 low 13s · medium 47s · high 117~179s 로 셋 다 정답.
 # 실제 사례(계급장 등)로 비교한 뒤 확정.
 ZOOM_EFFORT = "low"
+# EXAONE 4.5 (Q4_K_M, 맥북 llama-server) 은 기본으로 끈다. 합성 포스터 3회 기준
+# 한국 특화 63~120초로 Carbon(19~46초)보다 느리고, Carbon 이 못 찾은 요소를 더 찾지 못했으며,
+# 같은 설명의 후보를 여러 개 내거나 없는 것을 지어냄("초콜릿 바"). 실제 사례로 다시 비교할 때만 켠다.
+USE_EXAONE = os.getenv("USE_EXAONE", "") == "1"
 
 _ITEM = {
     "type": "object",
@@ -168,27 +174,40 @@ def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = 
                 log=print) -> tuple[PageScene, list[Candidate], list[dict]]:
     original = Image.open(page.original_path).convert("RGB")
     png = _resized(page, original)
-    if use_exaone is None:
-        use_exaone = korea and exaone.available()
+    if use_exaone is None:   # 기본은 Carbon 한국 특화. EXAONE 은 USE_EXAONE=1 일 때만 (아래 USE_EXAONE 설명)
+        use_exaone = korea and USE_EXAONE and exaone.available()
     trace = []
 
     general_prompt = (PROMPTS / "detect_general.md").read_text(encoding="utf-8")
     with ThreadPoolExecutor(max_workers=2) as pool:
         f_gen = pool.submit(gemini.generate_json, general_prompt, [png], SCHEMA, "low")
         f_kor = pool.submit(_korea_path, png, use_exaone) if korea else None
-        gen_res, gen_meta = f_gen.result()
-        trace.append({"step": "general", **gen_meta})
-        log(f"  전체 점검: 후보 {len(gen_res.get('candidates', []))}개 ({gen_meta['elapsed']}s)")
-        groups = [_to_candidates(gen_res, page.page, Source.carbon)]
+        groups, errors = [], []
+        gen_res: dict = {}
+        try:
+            gen_res, gen_meta = f_gen.result()
+            trace.append({"step": "general", **gen_meta})
+            log(f"  전체 점검: 후보 {len(gen_res.get('candidates', []))}개 ({gen_meta['elapsed']}s)")
+            groups.append(_to_candidates(gen_res, page.page, Source.carbon))
+        except Exception as e:  # 한 경로가 죽어도 다른 경로 결과는 살린다
+            errors.append(f"전체 점검: {e}")
+            trace.append({"step": "general", "error": str(e)})
+            log(f"  전체 점검 실패: {e}")
+        kor_res: dict = {}
         if f_kor:
             try:
                 kor_res, kor_meta, src = f_kor.result()
                 trace.append({"step": f"korea:{src.value}", **kor_meta})
                 log(f"  한국 특화({src.value}): 후보 {len(kor_res.get('candidates', []))}개 ({kor_meta['elapsed']}s)")
                 groups.append(_to_candidates(kor_res, page.page, src))
-            except Exception as e:  # 한국 특화 경로가 죽어도 전체 점검 결과는 살린다
+            except Exception as e:
+                errors.append(f"한국 특화: {e}")
                 trace.append({"step": "korea", "error": str(e)})
                 log(f"  한국 특화 실패: {e}")
+    if not groups:
+        # 이 쪽을 아무도 못 봤는데 후보 0개로 넘기면 ⑤가 '특이 위험 미발견'으로 끝낼 수 있다 → 실패로 올린다
+        raise DetectError(f"{page.page}쪽 탐지 실패 — " + " / ".join(errors))
+    base = gen_res or kor_res      # scene·texts 는 전체 점검 것을 쓰고, 없으면 한국 특화 것
 
     merged = merge(groups)
     for i, c in enumerate(merged, 1):
@@ -210,13 +229,18 @@ def detect_page(page: DetectPage, use_exaone: bool | None = None, korea: bool = 
                         trace.append({"step": f"zoom:{c.id}", "error": str(e)})
             log(f"  확대 재확인: {len(targets)}개")
 
-    scene = PageScene(page=page.page, scene=gen_res.get("scene", ""),
+    scene = PageScene(page=page.page, scene=base.get("scene", ""),
                       texts=[TextItem(text=t["text"], bbox=_bbox(t.get("bbox")))
-                             for t in gen_res.get("texts", []) if t.get("text")])
+                             for t in base.get("texts", []) if t.get("text")])
     return scene, merged, trace
 
 
+class DetectError(RuntimeError):
+    """한 쪽에서 모든 탐지 경로가 실패함. 파이프라인은 이 자료를 '추가 검토 필요'로 보낸다."""
+
+
 def detect(pages: list[DetectPage], request_id: str = "local", **kw) -> tuple[Candidates, list[dict]]:
+    """여러 쪽 탐지. 한 쪽이라도 DetectError 면 전체를 실패로 올린다 (일부 쪽만 넘기면 빠진 쪽이 '미발견'이 됨)."""
     scenes, cands, trace, ocr = [], [], [], []
     for p in pages:
         s, c, t = detect_page(p, **kw)
@@ -224,8 +248,20 @@ def detect(pages: list[DetectPage], request_id: str = "local", **kw) -> tuple[Ca
         cands += c
         trace += t
         ocr += p.ocr_lines
+        ocr += [t.text for t in s.texts]
     return Candidates(request_id=request_id, pages=scenes, candidates=cands,
-                      ocr_texts=list(dict.fromkeys(ocr))), trace
+                      ocr_texts=_dedupe_texts(ocr)), trace
+
+
+def _dedupe_texts(lines: list[str]) -> list[str]:
+    """② OCR 줄 먼저, 그다음 모델이 읽은 글자. 공백·기호만 다른 같은 글자는 하나만."""
+    seen, out = set(), []
+    for t in lines:
+        k = re.sub(r"[\s\W_]+", "", t or "")
+        if k and k not in seen:
+            seen.add(k)
+            out.append(t.strip())
+    return out
 
 
 def detect_document(doc, **kw) -> tuple[Candidates, list[dict]]:
@@ -239,6 +275,7 @@ def main(argv=None):
     ap.add_argument("images", nargs="*", help="이미지 경로 (또는 --preprocessed)")
     ap.add_argument("--preprocessed", help="② 전처리 결과 JSON (PreprocessedDocument)")
     ap.add_argument("--no-korea", action="store_true", help="한국 특화 경로 끄기")
+    ap.add_argument("--exaone", action="store_true", help="한국 특화를 EXAONE 으로 (기본은 Carbon)")
     ap.add_argument("--no-zoom", action="store_true", help="확대 재확인 끄기")
     ap.add_argument("--zoom-effort", default=ZOOM_EFFORT, choices=["low", "medium", "high"])
     ap.add_argument("--out", help="결과 JSON 저장 경로")
@@ -252,6 +289,7 @@ def main(argv=None):
         ap.error("이미지 경로나 --preprocessed 중 하나는 필요")
     log = lambda *x: print(*x, file=sys.stderr)
     cands, trace = detect(pages, request_id=doc_id, korea=not a.no_korea, zoom=not a.no_zoom,
+                          use_exaone=True if a.exaone else None,
                           zoom_effort=a.zoom_effort, log=log)
     out = {"candidates": json.loads(cands.model_dump_json()), "trace": trace,
            "total_elapsed": round(time.time() - t0, 1)}

@@ -32,12 +32,24 @@ def _norm_text(t: str | None) -> str:
 def _same(a: Candidate, b: Candidate) -> bool:
     if a.page != b.page:
         return False
+    other_path = not set(a.sources) & set(b.sources)   # 다른 경로(모델)에서 나온 후보끼리인가
     ta, tb = _norm_text(a.text), _norm_text(b.text)
-    if ta and tb and (ta == tb or ta in tb or tb in ta):
-        return True
+    if ta and tb:
+        short = min(len(ta), len(tb))
+        same_text = ta == tb or (short >= 3 and (ta in tb or tb in ta))   # "5" ⊂ "518" 같은 우연 일치 제외
+        if same_text and _same_place(a.bbox, b.bbox, other_path):
+            return True
     if a.category != b.category:
         return False
-    return iou(a.bbox, b.bbox) >= IOU_SAME or _near(a.bbox, b.bbox)
+    # 중심 근접 규칙은 모델 간 좌표 흔들림 보정용. 같은 모델이 나눠 낸 이웃 요소에는 쓰지 않는다
+    return iou(a.bbox, b.bbox) >= IOU_SAME or (other_path and _near(a.bbox, b.bbox))
+
+
+def _same_place(a: list[int] | None, b: list[int] | None, other_path: bool) -> bool:
+    """글자가 같아도 다른 자리에 있으면 다른 요소 (같은 문구가 두 번 찍힌 경우). 위치를 모르면 같다고 본다."""
+    if not a or not b:
+        return True
+    return iou(a, b) > 0 or (other_path and _near(a, b))
 
 
 def _near(a: list[int] | None, b: list[int] | None) -> bool:

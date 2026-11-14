@@ -62,3 +62,78 @@ def test_merge_keeps_distinct_objects():
     out = merge([[_c(Source.carbon, Category.object, [345, 155, 630, 857])],
                  [_c(Source.exaone, Category.object, [342, 156, 608, 289])]])
     assert len(out) == 2
+
+
+# --- PR #6 리뷰 (Codex) 재현 사례 -------------------------------------------------
+
+import pytest
+from PIL import Image
+
+from s3_detect import detect as det
+from s3_detect import zoom as zm
+from s3_detect.detect import DetectError, DetectPage, detect, detect_page
+
+_RES = {"scene": "s", "texts": [{"text": "rising sun", "bbox": [100, 600, 300, 800]}],
+        "candidates": [{"category": "symbol", "description": "붉은 원", "bbox": [10, 10, 50, 50],
+                        "small_detail": False, "certain": True, "search_hints": []}]}
+
+
+@pytest.fixture
+def page(tmp_path):
+    p = tmp_path / "a.png"
+    Image.new("RGB", (100, 100), "white").save(p)
+    return DetectPage(original_path=str(p))
+
+
+def _boom(*a, **k):
+    raise det.gemini.GeminiError("HTTP 503")
+
+
+def test_general_failure_keeps_korea_result(page, monkeypatch):
+    monkeypatch.setattr(det.gemini, "generate_json", _boom)
+    monkeypatch.setattr(det, "_korea_path", lambda png, ex: (_RES, {"elapsed": 1}, Source.carbon_korea))
+    scene, cands, trace = detect_page(page, use_exaone=False, zoom=False, log=lambda *a: None)
+    assert len(cands) == 1 and cands[0].sources == [Source.carbon_korea]
+    assert scene.scene == "s"
+    assert any(t.get("error") for t in trace)
+
+
+def test_all_paths_failed_raises(page, monkeypatch):
+    monkeypatch.setattr(det.gemini, "generate_json", _boom)
+    monkeypatch.setattr(det, "_korea_path", _boom)
+    with pytest.raises(DetectError):
+        detect_page(page, use_exaone=False, zoom=False, log=lambda *a: None)
+
+
+def test_model_read_texts_reach_ocr_texts(page, monkeypatch):
+    monkeypatch.setattr(det.gemini, "generate_json", lambda *a, **k: (_RES, {"elapsed": 1}))
+    page.ocr_lines = ["Rising sun"]          # 대소문자만 다르면 다른 글자로 본다 (그대로 둠)
+    cands, _ = detect([page], korea=False, zoom=False, log=lambda *a: None)
+    assert "rising sun" in cands.ocr_texts and cands.ocr_texts[0] == "Rising sun"
+
+
+def test_zoom_correction_updates_text(monkeypatch):
+    c = _c(Source.carbon, Category.date_number, [10, 10, 50, 50], "518")
+    monkeypatch.setattr(zm.gemini, "generate_json", lambda *a, **k: (
+        {"description": "510 이라는 숫자", "matches_previous": False, "correction": "518 아님",
+         "text": "510", "certain": True, "search_hints": []}, {"elapsed": 1}))
+    out, _ = zm.recheck(c, Image.new("RGB", (100, 100)), b"", "low")
+    assert out.text == "510"
+
+
+def test_merge_short_substring_not_same():
+    out = merge([[_c(Source.carbon, Category.text, [0, 0, 100, 100], "5"),
+                  _c(Source.carbon, Category.date_number, [800, 800, 900, 900], "518")]])
+    assert len(out) == 2
+
+
+def test_merge_same_text_far_apart_not_same():
+    out = merge([[_c(Source.carbon, Category.text, [0, 0, 50, 300], "50% 할인"),
+                  _c(Source.carbon, Category.text, [900, 0, 950, 300], "50% 할인")]])
+    assert len(out) == 2
+
+
+def test_merge_near_rule_not_within_same_path():
+    out = merge([[_c(Source.carbon, Category.symbol, [100, 100, 140, 140]),
+                  _c(Source.carbon, Category.symbol, [100, 150, 140, 190])]])
+    assert len(out) == 2
