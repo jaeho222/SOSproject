@@ -36,7 +36,7 @@ button { font: inherit; }
 .hero-content { margin-top: -4px; }
 .hero-badge { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border: 1px solid #f1cfd0; color: #c6383e; font-size: 11px; font-weight: 800; letter-spacing: .045em; }
 .hero-badge span { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
-#hero-title { color: #000; transform: translateY(-300px); }
+#hero-title { color: #000; }
 .hero h1 { margin: 31px 0 25px; font-size: clamp(40px, 5.3vw, 76px); line-height: 1.22; letter-spacing: -.075em; font-weight: 900; }
 #hero-title > span { color: inherit; }
 #hero-title > span > span { color: var(--red); }
