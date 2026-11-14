@@ -80,12 +80,19 @@ function App() {
   const acceptFile = (nextFile) => {
     setNotice("");
     if (!nextFile) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(nextFile.type)) {
-      setNotice("JPG, PNG, WEBP 형식의 이미지를 선택해 주세요.");
+    if (
+      ![
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "application/pdf",
+      ].includes(nextFile.type)
+    ) {
+      setNotice("JPG, PNG, WEBP 이미지 또는 PDF 파일을 선택해 주세요.");
       return;
     }
     if (nextFile.size > 20 * 1024 * 1024) {
-      setNotice("이미지는 20MB 이하로 업로드해 주세요.");
+      setNotice("파일은 20MB 이하로 업로드해 주세요.");
       return;
     }
     setFile(nextFile);
@@ -98,7 +105,7 @@ function App() {
       return;
     }
     setNotice(
-      "이미지가 준비되었습니다. 분석 서버 연결 후 검토 결과를 확인할 수 있습니다.",
+      "파일이 준비되었습니다. 분석 서버 연결 후 검토 결과를 확인할 수 있습니다.",
     );
   };
 
@@ -188,7 +195,13 @@ function App() {
               >
                 {preview ? (
                   <div className="preview-wrap">
-                    <img src={preview} alt="검사할 이미지 미리보기" />
+                    {file?.type === "application/pdf" ? (
+                      <div className="pdf-preview" aria-label="PDF 파일">
+                        <span>PDF</span>
+                      </div>
+                    ) : (
+                      <img src={preview} alt="검사할 이미지 미리보기" />
+                    )}
                     <div className="preview-name">{file?.name}</div>
                     <button
                       className="remove-image"
@@ -220,13 +233,13 @@ function App() {
                     >
                       파일에서 선택
                     </button>
-                    <small>JPG, PNG, WEBP · 최대 20MB</small>
+                    <small>JPG, PNG, WEBP, PDF · 최대 20MB</small>
                   </>
                 )}
                 <input
                   ref={inputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                   onChange={(event) => acceptFile(event.target.files?.[0])}
                   hidden
                 />
