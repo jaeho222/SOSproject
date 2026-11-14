@@ -1,16 +1,43 @@
-
+/* 결재 화면: 업로드 화면(styles.css 의 .single-page)과 같은 모양
+   검정 배경 + 가운데 붉은 빛 · 유리 질감 패널 · 애플 다크 모드 색 */
 .approval-page {
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --apple-red: #ff453a;        /* systemRed (다크) */
+  --apple-orange: #ff9f0a;     /* systemOrange (다크) */
+  --apple-green: #30d158;      /* systemGreen (다크) */
+  --apple-indigo: #5e5ce6;     /* systemIndigo (다크) */
+  --apple-text: #f5f5f7;
+  --apple-muted: #86868b;
+  --glass: rgba(28, 28, 30, .72);
+  --hair: rgba(255, 255, 255, .1);
   min-height: 100vh;
-  padding: 65px 24px 100px;
-  background: #f7f8fa;
-  color: #191a2b;
-  font-family: 'DM Sans', 'Noto Sans KR', sans-serif;
+  padding: 32px 24px 100px;
+  color: var(--apple-text);
+  background:
+    radial-gradient(60% 40% at 50% 0%, rgba(255, 69, 58, .18) 0%, rgba(255, 69, 58, 0) 70%),
+    #000;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  letter-spacing: -.01em;
 }
+
+/* 불러오는 중 · 오류 (ApprovalContainer 가 같은 .approval-page 를 쓴다) */
+.approval-page:not(:has(.approval-container)) {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--apple-muted); font-size: 17px;
+}
+
+.approval-logo { display: block; width: fit-content; margin: 0 auto 40px; line-height: 0; animation: approval-in .7s var(--ease); }
+/* 불러오는 중 문구도 앞 화면이 사라진 자리에서 부드럽게 떠오르게 */
+.approval-page:not(:has(.approval-container)) { animation: approval-in .7s var(--ease); }
+.approval-logo img { height: 56px; width: auto; filter: drop-shadow(0 6px 24px rgba(255, 69, 58, .25)); transition: transform .5s var(--ease); }
+.approval-logo:hover img { transform: scale(1.04); }
 
 .approval-container {
-  max-width: 1000px;
+  max-width: 880px;
   margin: 0 auto;
+  animation: approval-in .7s var(--ease);
 }
+@keyframes approval-in { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
 
 .approval-heading,
 .approval-result-heading,
@@ -21,216 +48,164 @@
   gap: 20px;
 }
 
-.approval-heading {
-  margin-bottom: 32px;
-}
-
+.approval-heading { margin-bottom: 28px; }
 .approval-heading h1 {
   margin: 8px 0;
-  font-size: 32px;
-  letter-spacing: -.05em;
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.15;
 }
-
 .approval-heading p,
-.approval-decision > p {
-  color: #777885;
-}
+.approval-decision > p { margin: 0; color: var(--apple-muted); font-size: 16px; }
 
 .approval-eyebrow {
-  color: #e5242b !important;
-  font-size: 11px;
-  font-weight: 800;
+  margin: 0;
+  color: var(--apple-red) !important;
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: .12em;
 }
 
+/* 유리 패널 */
 .approval-panel {
-  margin-bottom: 20px;
-  padding: 30px;
-  border: 1px solid #e8e8ec;
-  background: white;
+  margin-bottom: 16px;
+  padding: 28px 30px;
+  border: 1px solid var(--hair);
+  border-radius: 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 24px 60px rgba(0, 0, 0, .45);
 }
 
+/* 알약 모양 표시 (결재 상태 · 위험도 · 판정) */
 .approval-status,
 .approval-risk,
 .approval-finding-status {
   display: inline-block;
-  padding: 8px 12px;
-  font-size: 12px;
-  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
-
-.approval-status.pending {
-  background: #fff1dc;
-  color: #a66b00;
-}
-
-.approval-status.approved {
-  background: #e8f7ef;
-  color: #18794e;
-}
-
-.approval-status.rejected {
-  background: #ffeaea;
-  color: #c52b32;
-}
-
-.approval-status.revision_requested {
-  background: #eef0ff;
-  color: #5256a8;
-}
+.approval-status.pending { background: rgba(255, 159, 10, .16); color: var(--apple-orange); }
+.approval-status.approved { background: rgba(48, 209, 88, .16); color: var(--apple-green); }
+.approval-status.rejected { background: rgba(255, 69, 58, .16); color: var(--apple-red); }
+.approval-status.revision_requested { background: rgba(94, 92, 230, .2); color: #a5a4ff; }
 
 .approval-result-heading h2 {
-  margin: 8px 0;
-  font-size: 27px;
+  margin: 10px 0 8px;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -.03em;
 }
-
 .approval-result-heading span,
-.approval-meta {
-  color: #92939f;
-  font-size: 12px;
-}
-
-.approval-summary {
-  line-height: 1.8;
-}
+.approval-meta { color: var(--apple-muted); font-size: 13px; }
+.approval-summary { margin: 4px 0 14px; color: rgba(245, 245, 247, .88); font-size: 17px; line-height: 1.7; }
+.approval-meta { margin: 0; }
 
 .approval-warning {
-  padding: 12px;
-  background: #fff1dc;
-  color: #8a5300;
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 159, 10, .14);
+  color: var(--apple-orange);
 }
 
 .approval-findings > h2,
 .approval-decision h2 {
-  margin: 35px 0 18px;
-  font-size: 20px;
+  margin: 40px 0 16px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.02em;
 }
+.approval-decision h2 { margin-top: 0; margin-bottom: 6px; }
 
 .approval-finding h3 {
-  margin: 12px 0;
-  font-size: 19px;
+  margin: 12px 0 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.35;
 }
+.approval-finding-status { padding: 5px 11px; font-size: 12px; background: rgba(255, 69, 58, .16); color: var(--apple-red); }
+.approval-risk.risk-high { background: rgba(255, 69, 58, .16); color: var(--apple-red); }
+.approval-risk.risk-medium { background: rgba(255, 159, 10, .16); color: var(--apple-orange); }
+.approval-risk.risk-low { background: rgba(48, 209, 88, .16); color: var(--apple-green); }
 
-.approval-finding-status {
-  padding: 5px 9px;
-  background: #fff0f0;
-  color: #c52b32;
-}
-
-.approval-risk.risk-high {
-  background: #ffe8e8;
-  color: #c52b32;
-}
-
-.approval-risk.risk-medium {
-  background: #fff2df;
-  color: #ad6c00;
-}
-
-.approval-risk.risk-low {
-  background: #e8f7ef;
-  color: #18794e;
-}
-
-.approval-detail {
-  margin-top: 22px;
-}
-
+.approval-detail { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .06); }
 .approval-detail strong,
-.approval-suggestion strong {
-  font-size: 13px;
-}
-
+.approval-suggestion strong { color: var(--apple-muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
 .approval-detail p,
-.approval-suggestion p {
-  margin: 8px 0;
-  color: #686976;
-  font-size: 14px;
-  line-height: 1.8;
-}
+.approval-suggestion p { margin: 8px 0; color: rgba(245, 245, 247, .86); font-size: 15px; line-height: 1.75; }
 
 .approval-suggestion {
-  margin: 24px 0;
-  padding: 18px;
-  border-left: 3px solid #e5242b;
-  background: #fff6f6;
+  margin: 22px 0 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 69, 58, .08);
+  box-shadow: inset 3px 0 0 var(--apple-red);
 }
+.approval-suggestion strong { color: var(--apple-red); }
 
+/* 최종 결재 */
+.approval-decision { margin-top: 36px; }
 .approval-decision label {
   display: block;
-  margin: 25px 0 10px;
+  margin: 24px 0 10px;
+  color: var(--apple-muted);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
-
 .approval-decision textarea {
+  box-sizing: border-box;
   width: 100%;
-  padding: 15px;
-  border: 1px solid #dedee5;
-  background: #fbfbfd;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .05);
+  color: var(--apple-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   resize: vertical;
+  transition: border-color .3s var(--ease), box-shadow .3s var(--ease);
 }
+.approval-decision textarea::placeholder { color: rgba(134, 134, 139, .8); }
+.approval-decision textarea:focus { outline: none; border-color: rgba(255, 69, 58, .5); box-shadow: 0 0 0 4px rgba(255, 69, 58, .12); }
 
-.approval-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 18px;
-}
-
+.approval-actions { display: flex; gap: 10px; margin-top: 18px; }
 .approval-button {
   flex: 1;
-  min-height: 48px;
-  border: 1px solid #dedee5;
-  background: white;
+  min-height: 50px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--apple-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
-  font-weight: 700;
+  transition: transform .4s var(--ease), background .3s var(--ease), border-color .3s var(--ease);
 }
+.approval-button:hover:not(:disabled) { transform: scale(1.02); background: rgba(255, 255, 255, .1); }
+.approval-button:active:not(:disabled) { transform: scale(.98); }
+.approval-button.approve { border-color: transparent; background: var(--apple-red); color: #fff; }
+.approval-button.approve:hover:not(:disabled) { background: #ff5a50; }
+.approval-button.reject { border-color: rgba(255, 69, 58, .5); color: var(--apple-red); }
+.approval-button:disabled { opacity: .4; cursor: not-allowed; }
 
-.approval-button.approve {
-  border-color: #191a2b;
-  background: #191a2b;
-  color: white;
-}
-
-.approval-button.reject {
-  border-color: #e5242b;
-  color: #e5242b;
-}
-
-.approval-button.revision {
-  background: #f4f4f7;
-}
-
-.approval-button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
-.approval-message {
-  margin-top: 16px;
-  color: #555663;
-  font-size: 13px;
-}
+.approval-message { margin: 16px 0 0; color: var(--apple-muted); font-size: 14px; text-align: center; }
 
 @media (max-width: 600px) {
-  .approval-page {
-    padding: 35px 14px;
-  }
-
+  .approval-page { padding: 24px 16px 60px; }
   .approval-heading,
-  .approval-finding-top {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .approval-panel {
-    padding: 20px;
-  }
-
-  .approval-actions {
-    flex-direction: column;
-  }
+  .approval-finding-top { align-items: flex-start; flex-direction: column; }
+  .approval-panel { padding: 20px; border-radius: 18px; }
+  .approval-actions { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .approval-container, .approval-logo, .approval-page { animation: none !important; }
+  .approval-button, .approval-logo img { transition: none; }
 }

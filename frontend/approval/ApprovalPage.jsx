@@ -112,6 +112,9 @@ export default function ApprovalPage({
 
   return (
     <main className="approval-page">
+      <a className="approval-logo" href="/" aria-label="SOS 첫 화면으로">
+        <img src="/logo.png" alt="SOS" />
+      </a>
       <div className="approval-container">
         <div className="approval-heading">
           <div>

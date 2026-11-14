@@ -137,3 +137,25 @@ def test_merge_near_rule_not_within_same_path():
     out = merge([[_c(Source.carbon, Category.symbol, [100, 100, 140, 140]),
                   _c(Source.carbon, Category.symbol, [100, 150, 140, 190])]])
     assert len(out) == 2
+
+
+def test_progress_reports_each_path(page, monkeypatch):
+    """화면 진행 표시: 두 경로가 시작·끝날 때 알리고, 실패한 경로는 error 로."""
+    monkeypatch.setattr(det.gemini, "generate_json", _boom)
+    monkeypatch.setattr(det, "_korea_path", lambda png, ex: (_RES, {"elapsed": 1}, Source.carbon_korea))
+    events = []
+    detect_page(page, use_exaone=False, zoom=False, log=lambda *a: None,
+                progress=lambda step, status, **info: events.append((step, status, info)))
+    assert ("general", "running", {"page": 0}) in events and ("korea", "running", {"page": 0}) in events
+    assert ("general", "error", {"page": 0}) in events
+    assert ("korea", "done", {"page": 0, "count": 1}) in events
+
+
+def test_broken_progress_callback_does_not_stop_detect(page, monkeypatch):
+    monkeypatch.setattr(det.gemini, "generate_json", lambda *a, **k: (_RES, {"elapsed": 1}))
+    monkeypatch.setattr(det, "_korea_path", lambda png, ex: (_RES, {"elapsed": 1}, Source.carbon_korea))
+
+    def bad(*a, **k):
+        raise RuntimeError("화면 쪽 오류")
+    scene, cands, trace = detect_page(page, use_exaone=False, zoom=False, log=lambda *a: None, progress=bad)
+    assert cands

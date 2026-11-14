@@ -1,45 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { API_BASE } from './api.js'
+import { API_BASE } from "./api.js";
+import { demoState } from "./demo.js";
+import RadarBackground from "./RadarBackground.jsx";
+import Tagline from "./Tagline.jsx";
 
-const titleLineOne = "광고 너머의 맥락까지,";
-const titleLineTwoHighlight = "민감 요소";
-const titleLineTwoRest = "를 먼저 살펴보세요.";
-const titleLength = Array.from(
-  `${titleLineOne}${titleLineTwoHighlight}${titleLineTwoRest}`,
-).length;
-
-const criteria = [
-  ["고정관념", "성별 · 직업 · 지역 재현"],
-  ["차별과 혐오", "배제 · 비하 표현 탐지"],
-  ["문화적 상징", "종교 · 전통의 맥락"],
-  ["역사적 맥락", "사건 · 상징의 민감성"],
-  ["다양성과 포용", "세대 · 신체 · 정체성"],
-  ["대상화", "인물 묘사와 시선"],
-];
-
-function Brand({ footer = false }) {
-  return (
-    <a
-      className={`brand${footer ? " brand-footer" : ""}`}
-      href="#top"
-      aria-label="SOS 홈"
-    >
-      <span className="brand-symbol">S</span>
-      <strong>SOS</strong>
-      {!footer && (
-        <span className="brand-caption">SOCIAL CONTEXT CHECK FOR ADS</span>
-      )}
-    </a>
-  );
-}
-
+// 업로드 아이콘: 애플 공유 아이콘(열린 상자 + 위 화살표) 느낌으로 직접 그린 것
 function UploadIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
       <path
-        d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5h14v-5"
+        d="M12 14.5V3.5M8.25 7.25 12 3.5l3.75 3.75M8.5 10H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1.5"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -47,54 +19,100 @@ function UploadIcon() {
   );
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const CHECK_HOLD_MS = 800;   // 분석이 끝나고 마지막 체크를 보여 주는 시간
+const LEAVE_MS = 650;        // 화면이 사라지는 시간 (styles.css 의 .is-leaving 과 같게)
+
+const fmtSeconds = (sec) => (sec < 60 ? `${Math.floor(sec)}초` : `${Math.floor(sec / 60)}분 ${Math.floor(sec % 60)}초`);
+
+// 단계별 진행 목록: 기다림(빈 원) · 진행 중(도는 고리) · 완료(체크) · 경고(!) · 실패(×) · 건너뜀(–)
+function StageList({ job, starts }) {
+  const now = Date.now();
+  return (
+    <div className="stage-panel" role="status" aria-live="polite">
+      <ol className="stage-list">
+        {job.stages.map((st) => {
+          const live = st.status === "running" && starts[st.key] ? (now - starts[st.key]) / 1000 : null;
+          const sec = st.seconds ?? live;
+          return (
+            <li key={st.key} className={`stage is-${st.status}`}>
+              <span className="stage-mark" aria-hidden="true" />
+              <span className="stage-label">{st.label}</span>
+              <span className="stage-detail">
+                {st.detail ?? (st.status === "running" ? "진행 중" : "")}
+              </span>
+              <span className="stage-time">{sec != null ? fmtSeconds(sec) : ""}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="stage-total">
+        {job.status === "running" ? "분석 중" : job.status === "done" ? "분석 완료" : "분석 실패"} · {fmtSeconds(
+          job.status === "running" ? job.elapsed + (now - (job.__seen ?? now)) / 1000 : job.elapsed)}
+      </p>
+    </div>
+  );
+}
+
+// 로고 아래 큰 문구에 띄울 진행 상황 (단계별 문장은 여기서 고친다)
+const STAGE_STATUS = {
+  preprocess: "이미지를 준비하는 중입니다",
+  detect: "위험 요소를 찾는 중입니다",
+  retrieve: "역사·문화 맥락을 찾는 중입니다",
+  judge: "논란 가능성을 판단하는 중입니다",
+  approval: "결재 대기 목록에 올리는 중입니다",
+};
+
+function statusText(job, uploading) {
+  if (job?.status === "error") return { text: "분석에 실패했습니다", tone: "error" };
+  if (job?.status === "done") return { text: "분석이 끝났습니다", tone: "done" };
+  if (job) {
+    const running = job.stages.find((st) => st.status === "running");
+    return { text: running ? (STAGE_STATUS[running.key] ?? `${running.label} 중입니다`) : "분석 중입니다", tone: "running" };
+  }
+  return uploading ? { text: "이미지를 올리는 중입니다", tone: "running" } : null;
+}
+
+// 서버가 작업을 받기 전(업로드·전처리 중)에 먼저 보여 줄 단계 목록 (backend/s1_input/analyze.py 의 STAGES 와 같게)
+const STAGES = [
+  ["preprocess", "업로드 · 전처리"],
+  ["detect", "위험 요소 탐지"],
+  ["retrieve", "역사·문화 맥락 검색"],
+  ["judge", "판결"],
+  ["approval", "결재 등록"],
+];
+const pendingJob = () => ({
+  id: null, status: "running", elapsed: 0, error: null, result: null, __seen: Date.now(),
+  stages: STAGES.map(([key, label], i) => ({ key, label, status: i === 0 ? "running" : "pending", seconds: null, detail: null })),
+});
+// 실패하면 진행 중이던 단계를 실패로 바꿔 둔다
+const failJob = (job) => job && ({
+  ...job, status: "error",
+  stages: job.stages.map((st) => (st.status === "running" ? { ...st, status: "error" } : st)),
+});
+
+const DEMO = demoState();   // 개발용 ?demo 미리보기 (demo.js)
+
 function App() {
   const inputRef = useRef(null);
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState("");
   const [dragging, setDragging] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [analysis, setAnalysis] = useState(null)
-  const [metadata, setMetadata] = useState({ text: '', post_date: '', channel: '', target_country: 'KR' })
+  const [notice, setNotice] = useState(DEMO?.notice ?? "");
+  const [uploading, setUploading] = useState(DEMO?.uploading ?? false);
+  const [job, setJob] = useState(DEMO?.job ?? null);
+  const [leaving, setLeaving] = useState(false);   // 결재 화면으로 넘어가며 사라지는 중
+  const [, setTick] = useState(0);
   const uploadRequestRef = useRef(0);
-  const [typedChars, setTypedChars] = useState(0);
+  const stageStartRef = useRef({});
 
+  // 분석 중에는 1초마다 다시 그려 경과 시간을 갱신한다
   useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview)
-    }
-  }, [preview])
-
-  const updateMetadata = (event) => {
-    setMetadata((current) => ({ ...current, [event.target.name]: event.target.value }))
-    setAnalysis(null)
-    setNotice('')
-  }
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setTypedChars(titleLength);
-      return undefined;
-    }
-    if (typedChars >= titleLength) return undefined;
-
-    const timer = window.setTimeout(
-      () => setTypedChars((count) => count + 1),
-      65,
-    );
-    return () => window.clearTimeout(timer);
-  }, [typedChars]);
-
-  const lineOneChars = Array.from(titleLineOne);
-  const highlightChars = Array.from(titleLineTwoHighlight);
-  const restChars = Array.from(titleLineTwoRest);
-  const lineTwoProgress = Math.max(0, typedChars - lineOneChars.length);
-  const visibleHighlight = highlightChars.slice(0, lineTwoProgress).join("");
-  const visibleRest = restChars
-    .slice(0, Math.max(0, lineTwoProgress - highlightChars.length))
-    .join("");
+    if (!uploading) return undefined;
+    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [uploading]);
 
   const acceptFile = (nextFile) => {
+    if (uploading) return;                   // 분석 중에는 새 파일을 받지 않는다
     setNotice("");
     if (!nextFile) return;
     const fileExtension = nextFile.name
@@ -130,340 +148,145 @@ function App() {
     }
     uploadRequestRef.current += 1;
     setUploading(false);
-    setAnalysis(null)
-    setFile(nextFile);
-    setPreview(URL.createObjectURL(nextFile));
+    inspectImage(nextFile);
   };
 
-  const inspectImage = async () => {
-    if (!file) {
-      inputRef.current?.click();
-      return;
-    }
-
+  const inspectImage = async (file) => {
     const requestId = ++uploadRequestRef.current;
+    const current = () => uploadRequestRef.current === requestId;
     setUploading(true);
     setNotice("");
-    setAnalysis(null)
+    setJob(pendingJob());                      // 서버 응답 전에도 단계 목록을 바로 띄운다
+    stageStartRef.current = { preprocess: Date.now() };
     const formData = new FormData();
     formData.append("file", file);
-    for (const [name, value] of Object.entries(metadata)) {
-      if (value.trim()) formData.append(name, value.trim())
-    }
 
     try {
-      const response = await fetch(`${API_BASE}/analyze`, {
-        method: "POST",
-        body: formData,
-      });
-
-      const result = await response.json()
+      // 작업을 맡기고(파일 저장·전처리까지), 1초마다 단계별 진행 상황을 물어본다
+      const response = await fetch(`${API_BASE}/analyze/jobs`, { method: "POST", body: formData });
+      let state = await response.json();
       if (!response.ok) {
-        throw new Error(typeof result.detail === 'string' ? result.detail : '분석 요청에 실패했습니다.')
+        throw new Error(typeof state.detail === "string" ? state.detail : "분석 요청에 실패했습니다.");
       }
-      if (!result.verdict?.overall || typeof result.verdict?.approver_summary !== 'string') {
-        throw new Error('분석 결과를 받지 못했습니다. 다시 시도해 주세요.')
+      let misses = 0;
+      while (current()) {
+        trackStages(state);
+        setJob({ ...state, __seen: Date.now() });   // 받은 시각 (사이 시간은 화면에서 센다)
+        if (state.status !== "running") break;
+        await sleep(1000);
+        try {
+          const r = await fetch(`${API_BASE}/analyze/jobs/${encodeURIComponent(state.id)}`);
+          const next = await r.json();
+          if (!r.ok) throw new Error(typeof next.detail === "string" ? next.detail : "진행 상황을 불러오지 못했습니다.");
+          state = next;
+          misses = 0;
+        } catch (error) {
+          misses += 1;                       // 잠깐 끊긴 건 다시 물어본다
+          if (misses >= 5) throw error;
+        }
       }
-      if (uploadRequestRef.current === requestId) setAnalysis(result)
+      if (!current()) return;
+      if (state.status === "error") throw new Error(state.error || "분석 중 오류가 발생했습니다.");
+      const result = state.result;
+      if (!result?.verdict?.overall || typeof result.verdict.approver_summary !== "string") {
+        throw new Error("분석 결과를 받지 못했습니다. 다시 시도해 주세요.");
+      }
+      if (result.approval_id) {
+        // 마지막 체크가 찍히는 걸 보여 준 뒤, 화면 전체를 부드럽게 지우고 결재 화면으로
+        await sleep(CHECK_HOLD_MS);
+        if (!current()) return;
+        setLeaving(true);
+        await sleep(LEAVE_MS);
+        if (current()) window.location.href = `/approval?id=${encodeURIComponent(result.approval_id)}`;
+        return;
+      }
+      // 결재 등록이 안 됐어도 판결은 보여 준다
+      setNotice(`${result.verdict.overall} — ${result.verdict.approver_summary} (결재 등록은 완료되지 않았습니다)`);
     } catch (error) {
-      if (uploadRequestRef.current === requestId) {
+      if (current()) {
+        setJob(failJob);
         setNotice(error instanceof TypeError || error instanceof SyntaxError
-          ? '분석에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.'
-          : error.message)
+          ? "분석에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요."
+          : error.message);
       }
     } finally {
-      if (uploadRequestRef.current === requestId) setUploading(false);
+      if (current()) setUploading(false);
+    }
+  };
+
+  // 단계가 처음 '진행 중'이 된 시각을 기억해 두고, 화면에서 그 단계의 경과 시간을 센다
+  const trackStages = (state) => {
+    for (const st of state.stages) {
+      if (st.status === "running" && !stageStartRef.current[st.key]) stageStartRef.current[st.key] = Date.now();
     }
   };
 
   return (
-    <div id="top">
-      <header className="site-header">
-        <div className="header-inner">
-          <Brand />
-          <nav className="main-nav" aria-label="주요 메뉴">
-            <a href="#image-check">이미지 검사</a>
-            <a href="#criteria">검토 기준</a>
-            <a href="#principles">분석 원칙</a>
-          </nav>
-          <a className="header-cta" href="#image-check">
-            이미지 검사하기
-          </a>
-        </div>
+    <div
+      id="top"
+      className={`single-page${leaving ? " is-leaving" : ""}`}
+      // 화면 어디에 끌어다 놓아도 업로드된다 (가운데 원은 끌어오는 동안 강조만)
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        acceptFile(event.dataTransfer.files?.[0]);
+      }}
+    >
+      <RadarBackground slow={uploading} />
+      <header className="top-logo">
+        <h1><img src="/logo.png" alt="SOS" /></h1>
       </header>
-
-      <main>
-        <section className="hero" aria-labelledby="hero-title">
-          <div className="hero-content">
-            <h1
-              id="hero-title"
-              aria-label={`${titleLineOne} ${titleLineTwoHighlight}${titleLineTwoRest}`}
-            >
-              <span aria-hidden="true">
-                {lineOneChars.slice(0, typedChars).join("")}
-                {typedChars < lineOneChars.length && (
-                  <i className="is-typing" aria-hidden="true" />
-                )}
-                <br />
-                <span>{visibleHighlight}</span>
-                {visibleRest}
-                {typedChars >= lineOneChars.length && (
-                  <i
-                    className={typedChars < titleLength ? "is-typing" : ""}
-                    aria-hidden="true"
-                  />
-                )}
-              </span>
-            </h1>
-            <p className="hero-description">
-              고정관념, 차별적 표현, 문화적 상징과 역사적 맥락처럼 놓치기 쉬운
-              사회·문화적 요소를 AI가
-              <br className="desktop-break" />
-              여러 관점에서 살펴보고 알려드려요.
-            </p>
+      <Tagline status={statusText(job, uploading)} />
+      <main className="single-main">
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
+          onChange={(event) => { acceptFile(event.target.files?.[0]); event.target.value = ""; }}
+          hidden
+        />
+        {job ? (
+          // 파일을 올리면 가운데 원 자리에 단계별 진행 목록이 뜬다
+          <div className="center-stage">
+            <StageList job={job} starts={stageStartRef.current} />
           </div>
-        </section>
-
-        <section
-          className="checker-section"
-          id="image-check"
-          aria-label="이미지 맥락 검사"
-        >
-          <div className="checker-layout">
-            <div className="upload-card">
-              <div className="card-heading">
-                <span className="heading-icon">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="4" y="4" width="16" height="16" rx="2" />
-                    <circle cx="9" cy="9" r="1.5" />
-                    <path d="m20 15-5-5L5 20" />
-                  </svg>
-                </span>
-                <div>
-                  <strong>새 이미지 맥락 검사</strong>
-                  <span>Social &amp; cultural context review</span>
-                </div>
-              </div>
-              <div
-                className={`drop-zone${dragging ? " is-dragging" : ""}${preview ? " has-preview" : ""}`}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragging(false);
-                  acceptFile(event.dataTransfer.files?.[0]);
-                }}
-                onClick={() => inputRef.current?.click()}
-                role="group"
-                aria-label="검사할 이미지 선택 또는 끌어다 놓기"
-              >
-                {preview ? (
-                  <div className="preview-wrap">
-                    {file && /\.(jpe?g|png|webp)$/i.test(file.name) ? (
-                      <img src={preview} alt="검사할 이미지 미리보기" />
-                    ) : (
-                      <div className="pdf-preview" aria-label="파일 형식">
-                        <span>{file?.name.split(".").pop().toUpperCase()}</span>
-                      </div>
-                    )}
-                    <div className="preview-name">{file?.name}</div>
-                    <button
-                      className="remove-image"
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        uploadRequestRef.current += 1;
-                        setUploading(false);
-                        setFile(null);
-                        setPreview("");
-                        setNotice("");
-                        setAnalysis(null)
-                        if (inputRef.current) inputRef.current.value = ''
-                      }}
-                    >
-                      이미지 제거
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <span className="upload-icon">
-                      <UploadIcon />
-                    </span>
-                    <h2>살펴볼 이미지를 업로드하세요</h2>
-                    <p>게시물, 뉴스, 콘텐츠 이미지를 끌어다 놓으세요</p>
-                    <button
-                      className="file-button"
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        inputRef.current?.click();
-                      }}
-                    >
-                      파일에서 선택
-                    </button>
-                    <small>PNG, JPG, WEBP, HEIC, HEIF, PDF · 최대 25MB</small>
-                  </>
-                )}
-                <input
-                  ref={inputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf"
-                  onChange={(event) => acceptFile(event.target.files?.[0])}
-                  hidden
-                />
-              </div>
-              <form onSubmit={(event) => { event.preventDefault(); inspectImage() }}>
-                <fieldset className="analysis-fields" disabled={uploading}>
-                  <legend>게시 정보 (선택)</legend>
-                  <label className="analysis-copy">
-                    마케팅 문구
-                    <textarea name="text" value={metadata.text} onChange={updateMetadata} rows={2}
-                      placeholder="이미지와 함께 게시할 문구를 입력하세요." />
-                  </label>
-                  <label>
-                    게시일
-                    <input type="date" name="post_date" value={metadata.post_date} onChange={updateMetadata} />
-                  </label>
-                  <label>
-                    게시 채널
-                    <input name="channel" value={metadata.channel} onChange={updateMetadata} placeholder="예: SNS, 현수막" />
-                  </label>
-                  <label>
-                    대상 국가 코드
-                    <input name="target_country" value={metadata.target_country} onChange={updateMetadata}
-                      maxLength={2} pattern="[A-Za-z]{2}" placeholder="KR" />
-                  </label>
-                </fieldset>
-                <button
-                  className="inspect-button"
-                  type="submit"
-                  disabled={uploading}
-                  aria-busy={uploading}
-                >
-                  <span aria-hidden="true">✧</span>{" "}
-                  {uploading
-                    ? "맥락 분석 중..."
-                    : file
-                      ? "이미지 검사하기"
-                      : "이미지를 선택하고 검사하기"}
-                </button>
-              </form>
-              {uploading && <p className="analysis-progress" role="status">탐지·맥락 검색·판결을 진행하고 있습니다. 약 2~5분 걸릴 수 있습니다.</p>}
-              {notice && (
-                <p
-                  className="upload-notice"
-                  role="status"
-                >
-                  {notice}
-                </p>
-              )}
-              {analysis && (
-                <section className="analysis-result" aria-label="분석 결과" aria-live="polite">
-                  <h2>{analysis.verdict.overall}</h2>
-                  <p>{analysis.verdict.approver_summary}</p>
-                  {!!analysis.warnings?.length && (
-                    <ul>{analysis.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
-                  )}
-                  {analysis.approval_id ? (
-                    <a className="approval-link" href={`/approval?id=${encodeURIComponent(analysis.approval_id)}`}>결재 화면으로 이동</a>
-                  ) : (
-                    <p>결재 등록이 완료되지 않았습니다. 아래 분석 내용을 확인해 주세요.</p>
-                  )}
-                  <details>
-                    <summary>분석 상세 결과</summary>
-                    {(analysis.verdict.findings ?? []).map((finding) => (
-                      <article key={finding.id}>
-                        <h3>{finding.title} · {finding.status}</h3>
-                        <p>{finding.problem}</p>
-                        <p>{finding.explanation}</p>
-                        {finding.suggestion && <p>수정 제안: {finding.suggestion}</p>}
-                        <ul>{(finding.evidence ?? []).map((source) => <li key={source.id}>{source.title}{source.source && ` · ${source.source}`}</li>)}</ul>
-                      </article>
-                    ))}
-                    {(analysis.verdict.notes ?? []).map((note, index) => <p key={index}>{note}</p>)}
-                  </details>
-                </section>
-              )}
-            </div>
-
-            <aside className="context-card">
-              <p className="section-kicker">CONTEXT LENS</p>
-              <h2>
-                한 장의 이미지도
-                <br />
-                보는 관점은 다양하니까
-              </h2>
-              <p className="context-description">
-                단순 유해성 판별이 아니라 이미지가 놓일 사회적 맥락과 문화적
-                배경을 함께 살펴봅니다.
+        ) : (
+          <div
+            className={`drop-zone${dragging ? " is-dragging" : ""}`}
+            onClick={() => inputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") inputRef.current?.click(); }}
+            aria-label="검사할 이미지 선택 또는 끌어다 놓기"
+          >
+            <span className="upload-icon">
+              <UploadIcon />
+            </span>
+            <h2>이미지 업로드</h2>
+          </div>
+        )}
+        {(notice || (job && !uploading)) && (
+          <div className="below-circle">
+            {notice && (
+              <p className={`upload-notice${job?.status === "error" ? " is-error" : ""}`} role="status">
+                {notice}
               </p>
-              <ol className="lens-list">
-                <li>
-                  <span>01</span>누군가를 고정된 모습으로 그리는지
-                </li>
-                <li>
-                  <span>02</span>문화와 종교의 의미를 왜곡하지는 않는지
-                </li>
-                <li>
-                  <span>03</span>특정 집단을 배제하거나 대상화하지는 않는지
-                </li>
-              </ol>
-              <div className="context-note">
-                결과는 정답이 아닌 검토가 필요한 관점을 제안합니다.
-              </div>
-            </aside>
+            )}
+            {job && !uploading && (
+              <button type="button" className="retry-button" onClick={() => inputRef.current?.click()}>
+                다른 이미지 올리기
+              </button>
+            )}
           </div>
-        </section>
-
-        <section className="criteria-section" id="criteria">
-          <div className="criteria-inner">
-            <p className="section-kicker">SOCIAL &amp; CULTURAL LENS</p>
-            <h2>더 많은 관점으로, 더 신중하게</h2>
-            <p className="criteria-description">
-              표현의 의도뿐 아니라 받아들이는 사람과 시대적·문화적 맥락까지 함께
-              살펴봅니다.
-            </p>
-            <div className="criteria-grid">
-              {criteria.map(([title, description], index) => (
-                <article className="criterion-card" key={title}>
-                  <span className="criterion-number">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="principles-section" id="principles">
-          <div className="principles-inner">
-            <p className="section-kicker">OUR PRINCIPLES</p>
-            <h2>분석 원칙</h2>
-            <ul className="principles-list">
-              <li>이미지가 놓인 사회·문화적 맥락을 함께 살펴봅니다.</li>
-              <li>다양한 관점에서 검토가 필요한 요소를 제안합니다.</li>
-              <li>분석 결과를 정답이나 자동 판정으로 단정하지 않습니다.</li>
-              <li>최종 판단은 사람의 검토를 통해 이루어집니다.</li>
-            </ul>
-          </div>
-        </section>
+        )}
       </main>
-
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <Brand footer />
-          <p>
-            SOS는 잠재적 관점을 제안하며, 사회·문화적 맥락에 대한 최종 판단을
-            대신하지 않습니다.
-          </p>
-          <span>© 2025 SOS</span>
-        </div>
-      </footer>
     </div>
   );
 }
