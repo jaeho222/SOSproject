@@ -23,6 +23,9 @@ function UploadIcon() {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const CHECK_HOLD_MS = 800;   // 분석이 끝나고 마지막 체크를 보여 주는 시간
 const LEAVE_MS = 650;        // 화면이 사라지는 시간 (styles.css 의 .is-leaving 과 같게)
+// 결재 화면에서 넘어온 수정안 이미지 주소 모양 (다른 주소는 받지 않는다)
+const REANALYZE_PATH = /^\/api\/approvals\/[0-9a-f-]{36}\/regenerations\/\d{2,3}\.jpg$/;
+let reanalyzeStarted = false;   // 개발 모드 StrictMode 에서 두 번 돌지 않게
 
 const fmtSeconds = (sec) => (sec < 60 ? `${Math.floor(sec)}초` : `${Math.floor(sec / 60)}분 ${Math.floor(sec % 60)}초`);
 
@@ -151,6 +154,21 @@ function App() {
     setUploading(false);
     inspectImage(nextFile);
   };
+
+  // 결재 화면의 '이 이미지로 다시 검사' (/?reanalyze=/api/approvals/…/regenerations/NN.jpg)
+  // 우리 서버의 수정안 이미지 주소만 받아서, 내려받은 뒤 평소 업로드와 똑같이 검사한다.
+  useEffect(() => {
+    const path = new URLSearchParams(window.location.search).get("reanalyze");
+    if (!path || reanalyzeStarted) return;
+    window.history.replaceState(null, "", "/");
+    if (!REANALYZE_PATH.test(path)) return;
+    reanalyzeStarted = true;
+    fetch(`${API_BASE}${path}`)
+      .then((r) => { if (!r.ok) throw new Error(); return r.blob(); })
+      .then((blob) => acceptFile(new File([blob], "sos-수정안.jpg", { type: blob.type || "image/jpeg" })))
+      .catch(() => setNotice("수정안 이미지를 불러오지 못했습니다. 내려받아서 직접 올려 주세요."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const inspectImage = async (file) => {
     const requestId = ++uploadRequestRef.current;

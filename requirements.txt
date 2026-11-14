@@ -6,3 +6,4 @@
 -r backend/s4_retrieve/requirements.txt
 -r backend/s5_judge/requirements.txt
 -r backend/s6_approval/requirements.txt
+-r backend/s7_regenerate/requirements.txt
