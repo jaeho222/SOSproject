@@ -40,7 +40,8 @@ def _load_dotenv(path: Path):
         pass
 
 
-_load_dotenv(REPO_ROOT / ".env")
+_load_dotenv(REPO_ROOT / ".env")            # 개인 비밀 값 (git 제외). 같은 이름이 있으면 이쪽이 우선
+_load_dotenv(REPO_ROOT / ".env.shared")     # 팀이 같이 쓰는 공개 가능한 값 (SUPABASE_URL, Publishable key 만 — 비밀 키 금지)
 CALENDAR = Path(__file__).resolve().parent / "context_db" / "calendar.json"
 
 log = logging.getLogger(__name__)

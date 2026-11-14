@@ -176,3 +176,15 @@ def test_DB표가_비어_있으면_로컬_항목을_그대로_쓴다(monkeypatch
     _fake_db(monkeypatch, [])
     monkeypatch.setattr(r4, "_retriever", None)
     assert "lex:탱크데이" in ids(r4.retrieve({"text": "탱크데이"}), "lexicon")
+
+
+def test_개인_env가_공용_env보다_우선한다(tmp_path, monkeypatch):
+    monkeypatch.delenv("ZZ_TEST_A", raising=False)
+    monkeypatch.delenv("ZZ_TEST_B", raising=False)
+    (tmp_path / ".env").write_text("ZZ_TEST_A=개인\n", encoding="utf-8")
+    (tmp_path / ".env.shared").write_text('ZZ_TEST_A=공용\nZZ_TEST_B="공용B"\n', encoding="utf-8")
+    r4._load_dotenv(tmp_path / ".env")
+    r4._load_dotenv(tmp_path / ".env.shared")
+    import os
+    assert os.environ["ZZ_TEST_A"] == "개인" and os.environ["ZZ_TEST_B"] == "공용B"
+    monkeypatch.delenv("ZZ_TEST_A"); monkeypatch.delenv("ZZ_TEST_B")
