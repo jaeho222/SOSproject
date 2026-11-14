@@ -82,6 +82,16 @@ class Retriever:
         self.store, self.meta = VectorStore.load(d)
         self.lexicon = Lexicon.load(d / "lexicon.json")
 
+    def apply_live(self, data: dict):
+        """Supabase 에서 읽은 사례·표현 사전으로 교체한다 (예시 문장은 인덱스 그대로).
+        비어 있는 종류는 건드리지 않아서, 표가 비어 있으면 인덱스에 든 로컬 항목을 계속 쓴다."""
+        from .loaders import parse_case, parse_lexicon
+        if data.get("case"):
+            docs, _ = parse_case(data["case"], "db")
+            self.store.replace_kind("case", [d.to_dict() for d in docs])
+        if data.get("lexicon"):
+            self.lexicon = Lexicon(parse_lexicon(data["lexicon"], "db")[1])
+
     def retrieve(self, copy_text: str = "", ocr_texts: list[str] | None = None,
                  image_description: str = "", suspicions: list[str] | None = None,
                  k_cases: int = 5, k_examples: int = 10, min_score: float | None = None) -> dict:

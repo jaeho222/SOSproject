@@ -113,3 +113,66 @@ def test_인덱스가_없어도_예외_없이_기념일과_경고를_돌려준�
     assert out["warnings"] and "인덱스" in out["warnings"][0]
     from s5_judge.inputs import parse_evidence
     assert parse_evidence(out).evidence   # ⑤ 가 그대로 받는다
+
+
+@pytest.mark.parametrize("text", ["전 상품 6,250원", "62,500원 할인", "시즌오프 최대 62% 5일간", "갤럭시 S26 25% 할인",
+                                  "보존 나만의 피부 루틴", "노르웨이 연어 노 무료배송", "노무사 상담 무료",
+                                  "한남동 스토어 오픈", "페미닌 원피스", "개독서 모임"])
+def test_평범한_광고_문구는_사전에_걸리지_않는다(text):
+    out = r4.retrieve({"text": text})
+    assert not ids(out, "lexicon"), out["evidence"]
+    assert not ids(out, "case"), out["evidence"]
+
+
+@pytest.mark.parametrize("text,term", [("잊지 말자 625% 침투력", "625"), ("6 2 5 침투 작전", "625"), ("6·25 기념 할인", "625"),
+                                       ("탱 크 데 이", "탱크데이"), ("홍.어 택배", "홍어"), ("존 나 싸다", "존나"),
+                                       ("노무노무 착한 가격", "노무")])
+def test_우회_표기는_계속_잡는다(text, term):
+    assert f"lex:{term}" in ids(r4.retrieve({"text": text}), "lexicon")
+
+
+# ---- Supabase (context_entries) 연동: 실제 서버 대신 응답을 흉내 낸다 ----
+
+def _fake_db(monkeypatch, rows):
+    from s4_retrieve.context_db import remote
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "anon")
+    monkeypatch.setenv("SUPABASE_CACHE_SEC", "0")
+    remote.reset()
+    monkeypatch.setattr(r4, "_applied", None)
+    monkeypatch.setattr(remote, "_http_get", rows if callable(rows) else (lambda *a, **k: rows))
+    yield_ = remote
+    return yield_
+
+
+def test_DB에_추가한_사전_표현과_사례와_기념일이_바로_반영된다(monkeypatch):
+    rows = [
+        {"id": 1, "kind": "lexicon", "data": {"표현": "테스트금지어", "카테고리": ["정치"], "의미": "DB에서 추가한 표현", "중의적": False}},
+        {"id": 2, "kind": "case", "data": {"사례명": "DB 신규 사례 테스트금지어 논란", "문제요소": "테스트금지어 사용", "설명": "테스트금지어를 광고에 써서 논란",
+                                           "카테고리": ["정치"], "관련 키워드": ["테스트금지어"]}},
+        {"id": 3, "kind": "calendar", "data": {"날짜": "09-09", "이름": "DB 기념일", "카테고리": ["정치"], "국가": ["KR"], "설명": "DB 에서 추가"}},
+    ]
+    _fake_db(monkeypatch, rows)
+    out = r4.retrieve({"text": "테스트금지어 특가", "post_date": "2026-09-09"})
+    assert "lex:테스트금지어" in ids(out, "lexicon")
+    assert any("DB 신규 사례" in e["title"] for e in out["evidence"] if e["kind"] == "case")
+    assert "cal:09-09" in ids(out, "calendar")
+    assert "warnings" not in out
+    # DB 항목이 인덱스의 로컬 항목을 대체한다 (탱크데이 표현은 더 이상 없음)
+    assert "lex:탱크데이" not in ids(r4.retrieve({"text": "탱크데이"}), "lexicon")
+
+
+def test_DB가_안되면_로컬_항목으로_계속_진행한다(monkeypatch):
+    import urllib.error
+    def boom(*a, **k):
+        raise urllib.error.URLError("연결 안 됨")
+    _fake_db(monkeypatch, boom)
+    monkeypatch.setattr(r4, "_retriever", None)   # 로컬 인덱스를 새로 불러온 상태에서 시작
+    out = r4.retrieve({"text": "탱크데이 텀블러", "post_date": "2026-05-17"})
+    assert "lex:탱크데이" in ids(out, "lexicon") and "cal:05-18" in ids(out, "calendar")
+
+
+def test_DB표가_비어_있으면_로컬_항목을_그대로_쓴다(monkeypatch):
+    _fake_db(monkeypatch, [])
+    monkeypatch.setattr(r4, "_retriever", None)
+    assert "lex:탱크데이" in ids(r4.retrieve({"text": "탱크데이"}), "lexicon")

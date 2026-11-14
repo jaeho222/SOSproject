@@ -21,14 +21,32 @@ import logging
 import os
 from pathlib import Path
 
+from .context_db import remote
 from .rag.retriever import Retriever, _date_hit, _parse_date
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_dotenv(path: Path):
+    """저장소 루트의 .env 를 읽어 환경변수로 넣는다 (이미 설정된 값은 덮어쓰지 않는다)."""
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
+    except OSError:
+        pass
+
+
+_load_dotenv(REPO_ROOT / ".env")
 CALENDAR = Path(__file__).resolve().parent / "context_db" / "calendar.json"
 
 log = logging.getLogger(__name__)
 _retriever: Retriever | None = None
 _load_error: str | None = None
+_applied: str | None = None   # 마지막으로 반영한 Supabase 내용의 지문
 _calendar: list[dict] | None = None
 
 
@@ -53,6 +71,19 @@ def _load_retriever() -> Retriever | None:
     return _retriever
 
 
+def _sync_live(r: Retriever):
+    """Supabase 의 사례·표현 사전이 바뀌었으면 검색기에 반영한다 (조회는 캐시 시간 안에서 재사용)."""
+    global _applied
+    snap = remote.snapshot()
+    if not snap:
+        return
+    fp = remote.fingerprint(snap)
+    if fp != _applied:
+        r.apply_live(snap)
+        _applied = fp
+        log.info("Supabase 반영: 사례 %d, 표현 %d, 기념일 %d", len(snap["case"]), len(snap["lexicon"]), len(snap["calendar"]))
+
+
 def retrieve(payload: dict) -> dict:
     """검색이 실패해도 예외를 던지지 않는다. 그때는 기념일만 담고 "warnings"에 이유를 적어 돌려준다."""
     warnings: list[str] = []
@@ -61,6 +92,11 @@ def retrieve(payload: dict) -> dict:
     if r is None:
         warnings.append(f"검색 인덱스 로드 실패: {_load_error}")
     else:
+        try:
+            _sync_live(r)
+        except Exception as e:   # Supabase 반영에 실패해도 인덱스에 든 로컬 항목으로 검색은 계속한다
+            log.exception("④ Supabase 항목 반영 실패")
+            warnings.append(f"Supabase 반영 실패, 로컬 항목으로 진행: {type(e).__name__}: {e}")
         try:
             out = r.retrieve_json(payload)
         except Exception as e:
@@ -92,12 +128,17 @@ def calendar_hits(payload: dict) -> list[dict]:
     post = _parse_date(payload.get("date") or payload.get("post_date"))
     if not post:
         return []
-    if _calendar is None:
-        _calendar = json.loads(CALENDAR.read_text(encoding="utf-8")) if CALENDAR.exists() else []
+    snap = remote.snapshot()
+    if snap and snap["calendar"]:
+        cal = snap["calendar"]
+    else:
+        if _calendar is None:
+            _calendar = json.loads(CALENDAR.read_text(encoding="utf-8")) if CALENDAR.exists() else []
+        cal = _calendar
     window = int(payload.get("date_window_days", 3))
     country = str(payload.get("country") or payload.get("target_country") or "").upper()
     hits = []
-    for c in _calendar:
+    for c in cal:
         cs = [str(x).upper() for x in (c.get("국가") or [])]
         if country and cs and country not in cs:
             continue

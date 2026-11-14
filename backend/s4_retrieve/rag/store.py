@@ -25,6 +25,21 @@ class VectorStore:
         matrix = embedder.encode(texts) if texts else None
         return cls(embedder, docs, matrix)
 
+    def replace_kind(self, kind: str, docs: list[dict]):
+        """한 종류(예: 'case')의 문서를 새 목록으로 바꾼다. 인덱스를 다시 빌드하지 않고 해당 문서만 임베딩한다."""
+        keep = [i for i, d in enumerate(self.docs) if d["kind"] != kind]
+        old = self.matrix[keep] if self.matrix is not None and keep else None
+        new = self.embedder.encode([d["text"] for d in docs]) if docs else None
+        parts = [m for m in (old, new) if m is not None]
+        if parts and hasattr(parts[0], "tocsr"):
+            from scipy import sparse
+            matrix = sparse.vstack(parts).tocsr()
+        else:
+            matrix = np.vstack(parts) if parts else None
+        self.docs = [self.docs[i] for i in keep] + list(docs)
+        self.matrix = matrix
+        self._kind = np.array([d["kind"] for d in self.docs]) if self.docs else np.array([])
+
     def search(self, query: str, k: int = 5, kind: str | None = None, categories: list[str] | None = None):
         if not self.docs or not query.strip():
             return []
