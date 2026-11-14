@@ -1,35 +1,54 @@
+"""⑥ 결재 처리 단위 테스트 — 실제 Supabase DB 변경 없음"""
 
-from backend.s6_approval.db import (
-    get_approvals,
-    update_approval,
-)
+from unittest.mock import MagicMock, patch
+
+from backend.s6_approval.db import update_approval
 
 
-def main():
-    approvals = get_approvals()
+def test_approve():
+    mock_client = MagicMock()
+    mock_response = MagicMock()
 
-    pending = [
-        item for item in approvals
-        if item["status"] == "pending"
-    ]
+    mock_response.data = {
+        "id": "test-approval-id",
+        "status": "approved",
+    }
 
-    if not pending:
-        print("결재 대기 데이터가 없습니다.")
-        return
+    mock_client.rpc.return_value.execute.return_value = mock_response
 
-    approval = pending[0]
+    with patch(
+        "backend.s6_approval.db.get_supabase",
+        return_value=mock_client,
+    ):
+        result = update_approval(
+            approval_id="test-approval-id",
+            action="approved",
+            reviewer_id="test-reviewer",
+            comment="테스트 승인",
+        )
 
-    result = update_approval(
-        approval_id=approval["id"],
-        action="approved",
-        reviewer_id="test-reviewer",
-        comment="검토 완료, 승인합니다.",
+    assert result["status"] == "approved"
+
+    mock_client.rpc.assert_called_once_with(
+        "process_approval",
+        {
+            "p_approval_id": "test-approval-id",
+            "p_action": "approved",
+            "p_reviewer_id": "test-reviewer",
+            "p_comment": "테스트 승인",
+        },
     )
 
-    print("결재 처리 성공!")
-    print("결재 ID:", result["id"])
-    print("변경 상태:", result["status"])
 
-
-if __name__ == "__main__":
-    main()
+def test_reject_without_comment():
+    try:
+        update_approval(
+            approval_id="test-approval-id",
+            action="rejected",
+            reviewer_id="test-reviewer",
+            comment="",
+        )
+    except ValueError as error:
+        assert "사유" in str(error)
+    else:
+        raise AssertionError("반려 사유가 없으면 오류가 발생해야 합니다.")

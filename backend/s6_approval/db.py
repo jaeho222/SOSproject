@@ -50,7 +50,7 @@ def get_approval(approval_id: str):
         .execute()
     )
 
-    return response.data
+    return response.data if response else None
 
 
 
