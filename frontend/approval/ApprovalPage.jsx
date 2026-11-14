@@ -126,7 +126,6 @@ export default function ApprovalPage({
       <div className="approval-container">
         <div className="approval-heading">
           <div>
-            <p className="approval-eyebrow">SOS · HUMAN REVIEW</p>
             <h1>콘텐츠 검토 및 결재</h1>
             <p>AI 분석 결과를 확인하고 최종 결재를 진행하세요.</p>
           </div>
@@ -136,7 +135,7 @@ export default function ApprovalPage({
         </div>
 
         <section className="approval-panel">
-          <p className="approval-eyebrow">AI ANALYSIS RESULT</p>
+          <p className="approval-eyebrow">AI 판결</p>
           <div className="approval-result-heading">
             <h2>{verdict.overall}</h2>
             <span>{findings.length}건의 검토 항목</span>
@@ -152,7 +151,7 @@ export default function ApprovalPage({
         </section>
 
         <section className="approval-panel approval-preview">
-          <p className="approval-eyebrow">REVIEWED IMAGE</p>
+          <p className="approval-eyebrow">검토한 이미지</p>
           <UploadPreview
             documentId={verdict.upload_id}
             findings={findings}
