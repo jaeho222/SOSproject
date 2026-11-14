@@ -64,7 +64,23 @@ def convert_to_png(file_path, output_dir, dpi=200):
     elif extension in SUPPORTED_IMAGES:
         with Image.open(file_path) as image:
             image = ImageOps.exif_transpose(image)
-            image = image.convert("RGB")
+
+            # 알파 채널 또는 팔레트 투명도 처리
+            if "A" in image.getbands() or "transparency" in image.info:
+                rgba = image.convert("RGBA")
+
+                background = Image.new(
+                    "RGBA",
+                    rgba.size,
+                    (255, 255, 255, 255),
+                )
+
+                image = Image.alpha_composite(
+                    background,
+                    rgba,
+                ).convert("RGB")
+            else:
+                image = image.convert("RGB")
 
             output_path = output_dir / "page_001.png"
             image.save(output_path, format="PNG")
