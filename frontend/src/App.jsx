@@ -53,6 +53,7 @@ function App() {
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState("");
   const [uploading, setUploading] = useState(false);
+  const uploadRequestRef = useRef(0);
   const [typedChars, setTypedChars] = useState(0);
 
   useEffect(() => {
@@ -112,6 +113,8 @@ function App() {
       setNotice("파일은 20MB 이하로 업로드해 주세요.");
       return;
     }
+    uploadRequestRef.current += 1;
+    setUploading(false);
     setFile(nextFile);
     setPreview(URL.createObjectURL(nextFile));
   };
@@ -122,6 +125,7 @@ function App() {
       return;
     }
 
+    const requestId = ++uploadRequestRef.current;
     setUploading(true);
     setNotice("");
     const formData = new FormData();
@@ -135,11 +139,13 @@ function App() {
       });
 
       if (!response.ok) throw new Error("upload_failed");
-      setNotice("업로드 성공");
+      if (uploadRequestRef.current === requestId) setNotice("업로드 성공");
     } catch {
-      setNotice("업로드에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.");
+      if (uploadRequestRef.current === requestId) {
+        setNotice("업로드에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.");
+      }
     } finally {
-      setUploading(false);
+      if (uploadRequestRef.current === requestId) setUploading(false);
     }
   };
 
@@ -242,6 +248,8 @@ function App() {
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
+                        uploadRequestRef.current += 1;
+                        setUploading(false);
                         setFile(null);
                         setPreview("");
                         setNotice("");
