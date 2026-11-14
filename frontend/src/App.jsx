@@ -52,6 +52,7 @@ function App() {
   const [preview, setPreview] = useState("");
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [typedChars, setTypedChars] = useState(0);
 
   useEffect(() => {
@@ -113,17 +114,33 @@ function App() {
     }
     setFile(nextFile);
     setPreview(URL.createObjectURL(nextFile));
-    setNotice("업로드 성공");
   };
 
-  const inspectImage = () => {
+  const inspectImage = async () => {
     if (!file) {
       inputRef.current?.click();
       return;
     }
-    setNotice(
-      "파일이 준비되었습니다. 분석 서버 연결 후 검토 결과를 확인할 수 있습니다.",
-    );
+
+    setUploading(true);
+    setNotice("");
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const response = await fetch(`${apiBaseUrl}/upload`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) throw new Error("upload_failed");
+      setNotice("업로드 성공");
+    } catch {
+      setNotice("업로드에 실패했습니다. 서버 연결을 확인한 뒤 다시 시도해 주세요.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -265,12 +282,20 @@ function App() {
                 className="inspect-button"
                 type="button"
                 onClick={inspectImage}
+                disabled={uploading}
               >
                 <span aria-hidden="true">✧</span>{" "}
-                {file ? "이미지 검사하기" : "이미지를 선택하고 검사하기"}
+                {uploading
+                  ? "업로드 중..."
+                  : file
+                    ? "이미지 검사하기"
+                    : "이미지를 선택하고 검사하기"}
               </button>
               {notice && (
-                <p className="upload-notice" role="status">
+                <p
+                  className={`upload-notice${notice === "업로드 성공" ? " is-success" : ""}`}
+                  role="status"
+                >
                   {notice}
                 </p>
               )}
