@@ -40,7 +40,7 @@ export default function UploadPreview({ documentId, findings, active, onSelect }
           <figure key={page} className="preview-page">
             <div
               className="preview-frame"
-              style={{ aspectRatio: `${width || 1} / ${height || 1}`, width: `min(100%, calc(min(68vh, 620px) * ${ratio}))` }}
+              style={{ aspectRatio: `${width || 1} / ${height || 1}`, width: `min(100%, calc(var(--preview-h, min(68vh, 620px)) * ${ratio}))` }}
             >
               <img
                 src={`${SERVER_BASE}/api/uploads/${encodeURIComponent(documentId)}/pages/${page}`}
