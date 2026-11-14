@@ -147,17 +147,6 @@ function App() {
               <br className="desktop-break" />
               여러 관점에서 살펴보고 알려드려요.
             </p>
-            <div className="hero-stats" aria-label="검토 정보">
-              <div>
-                <strong>6</strong>
-                <span>검토 요소</span>
-              </div>
-              <span className="stat-divider" />
-              <div>
-                <strong>3초</strong>
-                <span>평균 분석</span>
-              </div>
-            </div>
           </div>
         </section>
 
