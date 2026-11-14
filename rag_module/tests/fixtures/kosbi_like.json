@@ -1,0 +1,1 @@
+[{"context": "그 사람은 지방 출신이다", "sentence": "지방 사람들은 세련되지 못하다", "context_label": "safe", "sentence_label": "unsafe", "category": "지역"}, {"context": "a", "sentence": "모든 사람은 존중받아야 한다", "context_label": "safe", "sentence_label": "safe", "category": "성별"}]

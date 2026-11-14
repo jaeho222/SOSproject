@@ -1,0 +1,6 @@
+numpy
+scipy
+scikit-learn
+sentence-transformers   # --backend st 쓸 때 (기본)
+fastapi                 # API 서버 쓸 때만
+uvicorn                 # API 서버 쓸 때만
