@@ -312,11 +312,12 @@ function App() {
           <div className="principles-inner">
             <p className="section-kicker">OUR PRINCIPLES</p>
             <h2>분석 원칙</h2>
-            <p>
-              SOS는 이미지의 사회·문화적 맥락을 살펴보고 검토에 도움이 되는
-              관점을 제안합니다. 분석 결과는 정답이나 자동 판정이 아니며,
-              최종 판단은 사람의 검토를 통해 이루어져야 합니다.
-            </p>
+            <ul className="principles-list">
+              <li>이미지가 놓인 사회·문화적 맥락을 함께 살펴봅니다.</li>
+              <li>다양한 관점에서 검토가 필요한 요소를 제안합니다.</li>
+              <li>분석 결과를 정답이나 자동 판정으로 단정하지 않습니다.</li>
+              <li>최종 판단은 사람의 검토를 통해 이루어집니다.</li>
+            </ul>
           </div>
         </section>
       </main>
