@@ -32,8 +32,6 @@ from s5_judge.inputs import (  # noqa: E402
 from s5_judge.verify import verify  # noqa: E402
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "judge.md"
-# 판결 프롬프트의 <탐지_후보>에 넣는 필드 (search_hints 등 ③의 해석·검색용 필드는 제외)
-PROMPT_CANDIDATE_FIELDS = {"id", "description", "sources", "page", "text", "bbox", "confidence"}
 MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
 
 _LEVEL = {"type": "string", "enum": ["high", "medium", "low"]}
@@ -110,9 +108,8 @@ def build_content(meta: JudgeMeta, candidates: JudgeCandidates, evidence: JudgeE
         "대상 국가": meta.target_country,
         "이미지 OCR": candidates.ocr_texts,
     }
-    # 판결 모델에는 '보이는 것'만 넘긴다. ③이 ④ 검색용으로 붙이는 search_hints 같은 해석 필드가
-    # 들어가면 판결이 RAG 근거가 아니라 탐지 단계의 짐작에 기대게 되므로, 허용 목록 방식으로 고른다.
-    cand = [c.model_dump(include=PROMPT_CANDIDATE_FIELDS, exclude_none=True) for c in candidates.candidates]
+    # ③의 search_hints는 ④ 검색용 힌트라 판결 근거로 쓰지 않는다 (판결은 RAG 근거로만)
+    cand = [c.model_dump(exclude={"crop_path", "search_hints"}, exclude_none=True) for c in candidates.candidates]
     evid = [e.model_dump(exclude={"score"}, exclude_none=True) for e in evidence.evidence]
     content.append({
         "type": "text",
