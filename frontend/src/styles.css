@@ -368,17 +368,18 @@ button { font: inherit; }
   .single-page.is-leaving * { transition: none !important; }
 }
 
-/* 도움말: 오른쪽 위 ? 버튼 + 아래에서 올라오는 유리 시트 (HelpSheet.jsx) */
+/* 도움말: 오른쪽 위 ? 버튼 + 아래에서 올라오는 유리 시트 (HelpSheet.jsx)
+   버튼은 애플 내비게이션 아이콘처럼: 테두리 없이 얇은 선 아이콘, 평소엔 회색 → 올리면 흰색 + 옅은 원 배경 */
 .help-button {
-  position: absolute; top: 28px; right: 28px; z-index: 3; width: 40px; height: 40px; padding: 0;
-  border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%;
-  background: rgba(255, 255, 255, .06); color: var(--apple-text);
-  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
-  font: inherit; font-size: 18px; font-weight: 600; cursor: pointer;
-  transition: transform .4s var(--ease), background .3s var(--ease), border-color .3s var(--ease);
+  position: absolute; top: 26px; right: 26px; z-index: 3; display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: rgba(245, 245, 247, .62); cursor: pointer;
+  transition: color .3s var(--ease), background .3s var(--ease), transform .4s var(--ease);
 }
-.help-button:hover { transform: scale(1.06); border-color: rgba(255, 69, 58, .4); background: rgba(255, 255, 255, .1); }
-.help-button:active { transform: scale(.96); }
+.help-button svg { width: 26px; height: 26px; }
+.help-button:hover { color: var(--apple-text); background: rgba(255, 255, 255, .08); }
+.help-button:active { transform: scale(.92); background: rgba(255, 255, 255, .12); }
+.help-button:focus-visible { outline: 2px solid rgba(255, 69, 58, .7); outline-offset: 2px; }
 .single-page.is-leaving .help-button { opacity: 0; transition: opacity .65s var(--ease); }
 
 .help-backdrop {

@@ -57,7 +57,18 @@ export default function HelpSheet() {
         aria-haspopup="dialog"
         onClick={(e) => { e.stopPropagation(); setOpen(true); }}
       >
-        ?
+        {/* 애플 questionmark.circle 느낌으로 직접 그린 아이콘 (SF Symbols 는 라이선스상 안 씀) */}
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
+          <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.5" />
+          <path
+            d="M9.6 9.4a2.45 2.45 0 1 1 3.55 2.2c-.7.35-1.15.95-1.15 1.7v.45"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="16.85" r="1" fill="currentColor" />
+        </svg>
       </button>
       {open && (
         <div className={`help-backdrop${closing ? " is-closing" : ""}`} onClick={close}>
