@@ -1,9 +1,0 @@
-{
-  "ocr_texts": ["홍어 택배 특가", "5월 한정 탱크 텀블러"],
-  "candidates": [
-    {"id": "c1", "desc": "손가락을 집게처럼 모은 손 모양", "source": "carbon"},
-    {"id": "c2", "desc": "한복 위에 일본 국기 무늬", "source": "exaone"}
-  ],
-  "date": "2026-05-17",
-  "country": "KR"
-}

@@ -1,3 +1,6 @@
+# 예전 RAG 폴더 (이제 backend/s4_retrieve + storage/ 사용). 로컬에 남아 있어도 올라가지 않게
+rag_module/
+
 # RAG 인덱스·원본 데이터셋은 storage/ 아래 (storage/rag_index, storage/datasets — 아래 storage/* 로 제외)
 *.npy
 *.npz
