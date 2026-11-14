@@ -166,7 +166,8 @@ def parse_case(records, source):
             label="hate",
             extra={"사례명": title, "문제요소": problem, "설명": desc, "유형": kind_, "관련 키워드": kws,
                    "발행주체": issuer, "결과": result, "출처": url,
-                   "날짜": _first(r, ["날짜", "date"], "")},
+                   "날짜": str(_first(r, ["날짜", "date", "기간"], "")),
+                   "국가": [str(c).upper() for c in _as_list(_first(r, ["국가", "country", "countries"], []))]},
         ))
     return docs, []
 

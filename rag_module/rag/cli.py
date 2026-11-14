@@ -61,6 +61,13 @@ def cmd_query(a):
         print(to_prompt_context(r))
 
 
+def cmd_run(a):
+    from .retriever import Retriever
+    payload = json.load(open(a.payload, encoding="utf-8")) if a.payload != "-" else json.load(sys.stdin)
+    out = Retriever(a.index).retrieve_json(payload)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
 def _expand(patterns):
     out = []
     for p in patterns:
@@ -98,6 +105,11 @@ def main(argv=None):
     p.add_argument("--k-examples", type=int, default=10)
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_query)
+
+    p = sub.add_parser("run", help="파이프라인 형식 JSON(ocr_texts/candidates/date/country)으로 검색")
+    p.add_argument("payload", help="입력 JSON 파일 경로 (- 이면 stdin)")
+    p.add_argument("--index", default="index")
+    p.set_defaults(fn=cmd_run)
 
     a = ap.parse_args(argv)
     a.fn(a)

@@ -6,8 +6,9 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, date as _date, timedelta
 from pathlib import Path
 
 from .embed import STEmbedder, TfidfEmbedder
@@ -132,11 +133,171 @@ class Retriever:
         }
 
 
+    # ----------------------------------------------------------------------
+    # 파이프라인용: JSON in → JSON out
+    # ----------------------------------------------------------------------
+    def retrieve_json(self, payload: dict) -> dict:
+        """
+        입력 payload
+          ocr_texts : ["홍어 택배 특가", ...]          이미지에서 OCR로 뽑은 글자
+          copy_text : "..."                            (선택) 업로드 때 받은 마케팅 문구
+          candidates: [{"id": "c1", "desc": "...", "source": "carbon"|"exaone", ...}]
+                      탐지 단계의 의심 요소. 검색에는 desc 만 쓴다 (bbox 등은 무시).
+          date      : "2026-08-15"                     (선택) 게시일. 주변 기념일 사례를 끌어온다
+          country   : "KR"                             (선택) 대상 국가. 국가가 다른 사례는 제외
+          date_window_days, k_cases, k_examples        (선택)
+
+        검색 대상 (입력 종류별)
+          표현 사전  ← OCR/문구 + 후보 설명
+          사례 카드  ← OCR/문구 + 후보 설명
+          예시 문장  ← OCR/문구 만 (설명문은 댓글과 성격이 달라 엉뚱한 결과가 섞임)
+
+        출력: {"evidence": [...], "category_vote": {...}}  evidence 항목은 id 로 구분
+        """
+        k_cases = int(payload.get("k_cases", 5))
+        k_examples = int(payload.get("k_examples", 5))
+        window = int(payload.get("date_window_days", 3))
+        country = str(payload.get("country") or "").upper()
+        post_date = _parse_date(payload.get("date"))
+
+        texts = []  # (ref, text) — 글자 계열
+        if payload.get("copy_text"):
+            texts.append(("copy", payload["copy_text"]))
+        for i, t in enumerate(payload.get("ocr_texts") or []):
+            if t and str(t).strip():
+                texts.append((f"ocr_{i}", str(t)))
+        descs = []  # (ref, text) — 시각 설명 계열
+        for j, c in enumerate(payload.get("candidates") or []):
+            d = (c or {}).get("desc") or ""
+            if d.strip():
+                descs.append((str(c.get("id") or f"cand_{j}"), d))
+
+        evidence: dict[str, dict] = {}
+
+        def add(eid, item, ref):
+            if eid in evidence:
+                ev = evidence[eid]
+                if ref not in ev["matched_from"]:
+                    ev["matched_from"].append(ref)
+                ev["score"] = max(ev["score"], item.get("score", 0.0))
+            else:
+                evidence[eid] = {**item, "matched_from": [ref]}
+
+        # 1) 표현 사전 — 글자 + 설명 모두
+        for ref, t in texts + descs:
+            for h in self.lexicon.match(t):
+                add(f"lex:{h['term']}", {
+                    "id": f"lex:{h['term']}", "kind": "lexicon", "category": h["categories"],
+                    "text": h["meaning"] or h["term"], "matched": h["matched"],
+                    "ambiguous": bool(h["ambiguous"]), "status": h["status"],
+                    "source": "", "score": 1.0}, ref)
+
+        # 2) 사례 카드 — 글자 + 설명을 각각 따로 검색해서 합친다 (이어붙이면 의미가 흐려짐)
+        for ref, t in texts + descs:
+            for c in self.store.search(t, k=k_cases * 2, kind="case"):
+                if c["score"] <= 0 or not _country_ok(c, country):
+                    continue
+                add(c["id"], _case_item(c), ref)
+
+        # 3) 게시일 주변 기념일 사례 — 벡터 점수와 무관하게 날짜가 맞으면 포함
+        if post_date:
+            for c in self.store.docs:
+                if c["kind"] != "case" or not _country_ok(c, country):
+                    continue
+                if _date_hit(c.get("extra", {}).get("날짜", ""), post_date, window):
+                    add(c["id"], _case_item({**c, "score": 1.0}), "date")
+
+        # 4) 예시 문장 — 글자 계열만
+        ex_hits = {}
+        for ref, t in texts:
+            for e in self.store.search(t, k=k_examples, kind="example"):
+                if e["score"] > 0:
+                    add(e["id"], {"id": e["id"], "kind": "example", "category": e["categories"],
+                                  "text": e["text"], "label": e["label"], "source": e["source"],
+                                  "score": e["score"]}, ref)
+                    ex_hits[e["id"]] = e
+
+        items = list(evidence.values())
+        for it in items:
+            it["score"] = round(it["score"], 3)
+        lex = [i for i in items if i["kind"] == "lexicon"]
+        cases = sorted((i for i in items if i["kind"] == "case"),
+                       key=lambda x: ("date" not in x["matched_from"], -x["score"]))
+        # 날짜 사례는 점수와 무관하게 남기고, 나머지는 상위 k_cases
+        dated = [c for c in cases if "date" in c["matched_from"]]
+        rest = [c for c in cases if "date" not in c["matched_from"]][:k_cases]
+        exs = sorted((i for i in items if i["kind"] == "example"), key=lambda x: -x["score"])[:k_examples]
+
+        votes = Counter()
+        for e in exs:
+            for c in e["category"]:
+                votes[c] += max(e["score"], 0)
+        total = sum(votes.values()) or 1
+        return {
+            "evidence": lex + dated + rest + exs,
+            "category_vote": {c: round(v / total, 3) for c, v in votes.most_common()},
+        }
+
+
+
 def _slim_case(c):
     x = c.get("extra", {})
     return {"score": round(c["score"], 3), "사례명": x.get("사례명"), "문제요소": x.get("문제요소"),
             "설명": x.get("설명"), "유형": x.get("유형"), "카테고리": c["categories"],
             "발행주체": x.get("발행주체"), "결과": x.get("결과"), "출처": x.get("출처")}
+
+
+def _case_item(c):
+    x = c.get("extra", {})
+    return {"id": c["id"], "kind": "case", "category": c["categories"],
+            "title": x.get("사례명", ""), "element": x.get("문제요소", ""),
+            "text": x.get("설명", "") or x.get("문제요소", ""), "type": x.get("유형", ""),
+            "issuer": x.get("발행주체", ""), "result": x.get("결과", ""),
+            "source": x.get("출처", ""), "date": x.get("날짜", ""), "score": c.get("score", 0.0)}
+
+
+def _country_ok(c, country):
+    """국가가 비어 있는 사례는 전 국가 공통. 지정돼 있으면 대상 국가와 같을 때만 사용."""
+    if not country:
+        return True
+    cs = c.get("extra", {}).get("국가") or []
+    return (not cs) or country in cs
+
+
+def _parse_date(v):
+    if not v:
+        return None
+    m = re.search(r"(\d{4})[-./](\d{1,2})[-./](\d{1,2})", str(v))
+    if m:
+        try:
+            return _date(int(m[1]), int(m[2]), int(m[3]))
+        except ValueError:
+            return None
+    return None
+
+
+def _md(s):
+    m = re.search(r"\d{4}[-./](\d{1,2})[-./](\d{1,2})", s) or re.search(r"(\d{1,2})[-./](\d{1,2})", s)
+    if not m:
+        return None
+    try:
+        return _date(2000, int(m[1]), int(m[2]))   # 윤년 기준으로 월-일만 비교
+    except ValueError:
+        return None
+
+
+def _date_hit(spec, post, window):
+    """spec: "08-15" / "8/15" / "2026-08-15" / "08-10~08-20" (범위는 ~). 게시일 ±window 일 안이면 True. (연말·연초 걸침은 미지원)"""
+    spec = (spec or "").strip()
+    if not spec:
+        return False
+    parts = spec.split("~")
+    a = _md(parts[0])
+    b = _md(parts[1]) if len(parts) > 1 else a
+    if not a or not b:
+        return False
+    p = _date(2000, post.month, min(post.day, 29) if post.month == 2 else post.day)
+    return a - timedelta(days=window) <= p <= b + timedelta(days=window)
 
 
 # --------------------------------------------------------------------------

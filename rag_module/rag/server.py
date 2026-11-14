@@ -31,6 +31,12 @@ def retrieve(q: Query):
     return {**r, "prompt_context": to_prompt_context(r)}
 
 
+@app.post("/evidence")
+def evidence(payload: dict):
+    """파이프라인 형식 (ocr_texts / candidates / date / country) → evidence JSON"""
+    return _retriever.retrieve_json(payload)
+
+
 @app.get("/lexicon/match")
 def lexicon_match(text: str):
     return _retriever.lexicon.match(text)

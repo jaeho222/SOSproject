@@ -123,3 +123,27 @@ RAG_INDEX=index uvicorn rag.server:app --port 8000
 - `ambiguous: true` 표현(예: '홍어'는 음식이기도 함)은 매칭돼도 **맥락 확인 필요**로만 표시한다.
   수산물 광고의 '홍어'를 걸러내면 안 되니까 최종 판단은 VLM이 맥락을 보고 한다.
 - 혐오 데이터셋 라이선스: UnSmile은 상업적 이용 시 별도 문의, KoSBi는 MIT, K-MHaS·APEACH는 CC BY-SA.
+
+## 파이프라인 연동 (④ 맥락 검색)
+
+입력과 출력은 모두 JSON이다. 코드에서 바로 부를 때:
+
+```python
+from rag.retriever import Retriever
+r = Retriever("index")                 # 인덱스 폴더 (RAG_INDEX)
+out = r.retrieve_json({
+    "ocr_texts": ["홍어 택배 특가"],                       # OCR 글자
+    "candidates": [{"id": "c1", "desc": "붉은 방사형 무늬", "source": "carbon"}],  # 탐지 후보 (desc만 사용)
+    "date": "2026-08-14",                                  # 게시일 (선택)
+    "country": "KR",                                       # 대상 국가 (선택)
+})
+```
+
+출력: `{"evidence": [...], "category_vote": {...}}`
+evidence 항목: `id`, `kind`(lexicon/case/example), `category`, `text`, `source`, `score`, `matched_from`(어느 입력에서 걸렸는지).
+
+검색 대상: 표현 사전·사례 카드 ← 글자와 후보 설명 모두 / 예시 문장 ← 글자(OCR·문구)만.
+사례 카드의 `날짜`(`08-15`, `08-13~08-16`)와 `국가`(`["KR"]`, 비우면 전 국가 공통)로 필터링한다.
+게시일 ±3일(`date_window_days`)의 기념일 사례는 벡터 점수와 무관하게 포함된다.
+
+CLI: `python -m rag.cli run payload.json --index index` / HTTP: `POST /evidence`
