@@ -83,3 +83,14 @@ def test_ocr_texts_from_preprocessed():
 def test_ocr_단어_단위로_잘려도_두_단어_표현을_잡는다():
     out = r4.retrieve({"ocr_texts": ["탱크데이", "책상에", "탁!", "가방에", "쏙!"]})
     assert "lex:책상에 탁" in ids(out, "lexicon")
+
+
+def test_ocr_읽는_순서가_바뀌어도_표현을_잡는다():
+    # 실제 OCR 출력: '억'이 맨 뒤로 밀림
+    out = r4.retrieve({"ocr_texts": ["가격을", "탁", "치니", "소리", "나는", "할인", "억", "1월", "14일"]})
+    assert "lex:탁 치니 억" in ids(out, "lexicon")
+
+
+def test_부분_일치는_거른다():
+    out = r4.retrieve({"ocr_texts": ["책상", "정리", "세트", "1억", "탁상", "달력"]})
+    assert not ids(out, "lexicon")

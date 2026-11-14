@@ -193,13 +193,15 @@ class Retriever:
         # OCR이 단어 단위로 잘라 줘도 두 단어짜리 표현("책상에 탁")을 잡도록 이어 붙인 글자도 검사한다
         ocr_lines = [t for r, t in texts if r.startswith("ocr_")]
         joined = [("ocr_all", " ".join(ocr_lines))] if len(ocr_lines) > 1 else []
-        for ref, t in texts + descs + joined:
-            for h in self.lexicon.match(t):
-                add(f"lex:{h['term']}", {
-                    "id": f"lex:{h['term']}", "kind": "lexicon", "category": h["categories"],
-                    "text": h["meaning"] or h["term"], "matched": h["matched"],
-                    "ambiguous": bool(h["ambiguous"]), "status": h["status"],
-                    "source": "", "score": 1.0}, ref)
+        lex_hits = [(ref, h) for ref, t in texts + descs + joined for h in self.lexicon.match(t)]
+        if len(ocr_lines) > 1:   # 조각난 OCR: 어순이 바뀌어도 단어가 다 있으면 잡는다
+            lex_hits += [("ocr_all", h) for h in self.lexicon.match_tokens(ocr_lines)]
+        for ref, h in lex_hits:
+            add(f"lex:{h['term']}", {
+                "id": f"lex:{h['term']}", "kind": "lexicon", "category": h["categories"],
+                "text": h["meaning"] or h["term"], "matched": h["matched"],
+                "ambiguous": bool(h["ambiguous"]), "status": h["status"],
+                "source": "", "score": 1.0}, ref)
 
         # 2) 사례 카드 — 입력마다 따로 검색해서 관련 있는 것만 남긴다
         #    기준(bge-m3 기준값): 점수 >= case_min_score 이고, 그 입력의 1위와 차이 <= case_margin

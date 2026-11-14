@@ -117,6 +117,22 @@ class Lexicon:
             out.append(h)
         return out
 
+    def match_tokens(self, tokens: list[str]) -> list[dict]:
+        """OCR 결과처럼 글자가 조각으로 주어질 때, 두 단어 이상 표현의 단어가 모두 있으면 잡는다.
+        OCR이 글자 크기 때문에 읽는 순서를 바꿔 줘도("탁 치니 … 억") 놓치지 않도록 어순은 따지지 않는다.
+        단어 하나 전체가 조각과 정확히 같을 때만 인정해서 '1억' 같은 부분 일치는 걸러낸다."""
+        norm = {re.sub(r"[^\w가-힣]", "", unicodedata.normalize("NFC", t)) for t in tokens}
+        norm.discard("")
+        hits, seen = [], set()
+        for e, form, _, _ in self._compiled:
+            words = [re.sub(r"[^\w가-힣]", "", w) for w in form.split()]
+            if len(words) < 2 or e.term in seen:
+                continue
+            if all(w and w in norm for w in words):
+                seen.add(e.term)
+                hits.append(self._hit(e, form, " ".join(words), -1, -1, "tokens"))
+        return hits
+
     @staticmethod
     def _hit(e: LexEntry, form, matched, s, t, how):
         return {
