@@ -1,16 +1,11 @@
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
-BACKEND = Path(__file__).resolve().parents[2]
-if str(BACKEND) not in sys.path:
-    sys.path.insert(0, str(BACKEND))
-
-from s5_judge.clients.claude import ClaudeResult  # noqa: E402
-from s5_judge.inputs import parse_candidates, parse_evidence  # noqa: E402
-from s5_judge.judge import JudgeMeta  # noqa: E402
+from s5_judge.clients.claude import ClaudeResult
+from s5_judge.inputs import parse_candidates, parse_evidence
+from s5_judge.judge import JudgeMeta
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

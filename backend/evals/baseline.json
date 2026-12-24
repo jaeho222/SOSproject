@@ -1,0 +1,19 @@
+{
+  "calibration.recall_at_1": 1.0,
+  "calibration.recall_at_3": 1.0,
+  "calibration.mrr": 1.0,
+  "calibration.evidence_recall": 0.929,
+  "calibration.evidence_recall_lexicon_only": 0.429,
+  "calibration.false_alarm": 0.0,
+  "held_out.recall_at_1": 0.75,
+  "held_out.recall_at_3": 0.917,
+  "held_out.mrr": 0.825,
+  "held_out.evidence_recall": 0.417,
+  "held_out.evidence_recall_lexicon_only": 0.0,
+  "held_out.false_alarm": 0.167,
+  "lexicon.evasion_recall": 1.0,
+  "lexicon.false_alarm": 0.0,
+  "recorded.evidence_recall": 1.0,
+  "citation.blocked": 1.0,
+  "citation.kept": 1.0
+}

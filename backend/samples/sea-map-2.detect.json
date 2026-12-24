@@ -1,0 +1,118 @@
+{
+  "request_id": "sea-map-2",
+  "pages": [
+    {
+      "page": 0,
+      "scene": "바다와 해안선을 단순하게 그린 기차여행 안내 포스터",
+      "texts": [
+        {
+          "text": "해돋이 기차여행",
+          "bbox": [
+            70,
+            60,
+            137,
+            678
+          ]
+        },
+        {
+          "text": "물마루여행 겨울 특별 노선, 매주 토요일 출발",
+          "bbox": [
+            151,
+            62,
+            179,
+            691
+          ]
+        },
+        {
+          "text": "남쪽역",
+          "bbox": [
+            913,
+            39,
+            936,
+            122
+          ]
+        },
+        {
+          "text": "모래역",
+          "bbox": [
+            652,
+            189,
+            675,
+            272
+          ]
+        },
+        {
+          "text": "해맞이역",
+          "bbox": [
+            421,
+            207,
+            444,
+            317
+          ]
+        },
+        {
+          "text": "동해",
+          "bbox": [
+            553,
+            713,
+            598,
+            827
+          ]
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "p0-c1",
+      "page": 0,
+      "category": "text",
+      "description": "지도의 바다 위에 적힌 바다 이름",
+      "text": "동해",
+      "bbox": [
+        553,
+        713,
+        598,
+        827
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "지도",
+        "동해"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    },
+    {
+      "id": "p0-c2",
+      "page": 0,
+      "category": "object",
+      "description": "바다 위에 떠 있는 노란 원",
+      "text": null,
+      "bbox": [
+        254,
+        800,
+        346,
+        920
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "해돋이"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    }
+  ],
+  "ocr_texts": [
+    "해돋이 기차여행",
+    "물마루여행 겨울 특별 노선, 매주 토요일 출발",
+    "남쪽역",
+    "모래역",
+    "해맞이역",
+    "동해"
+  ]
+}

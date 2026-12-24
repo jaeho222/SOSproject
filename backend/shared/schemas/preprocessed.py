@@ -1,8 +1,6 @@
 """Preprocessed — ② 전처리 → ③ 탐지"""
 
-from typing import Optional
-
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class OCRBlock(BaseModel):
@@ -34,7 +32,7 @@ class PreprocessedPage(BaseModel):
 
     # OCR은 이미지 변환 이후 별도로 실행되므로
     # 완료 전에는 None일 수 있음
-    ocr: Optional[OCRResult] = None
+    ocr: OCRResult | None = None
 
 
 class PreprocessedDocument(BaseModel):

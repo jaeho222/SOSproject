@@ -4,6 +4,7 @@
 - 둘 다 bbox 가 있으면: 같은 분류이고 겹치는 정도(IoU)가 기준 이상이거나, 중심이 가깝고 크기가 비슷하면 같은 요소
 - 글자 요소면: 공백·특수문자를 뺀 글자가 같으면 같은 요소
 """
+
 from __future__ import annotations
 
 import re
@@ -11,7 +12,7 @@ import re
 from shared.schemas.candidates import Candidate, Category
 
 IOU_SAME = 0.4
-CENTER_NEAR = 60      # 0~1000 기준
+CENTER_NEAR = 60  # 0~1000 기준
 
 
 def iou(a: list[int] | None, b: list[int] | None) -> float:
@@ -20,7 +21,10 @@ def iou(a: list[int] | None, b: list[int] | None) -> float:
     y0, x0 = max(a[0], b[0]), max(a[1], b[1])
     y1, x1 = min(a[2], b[2]), min(a[3], b[3])
     inter = max(0, y1 - y0) * max(0, x1 - x0)
-    area = lambda r: max(0, r[2] - r[0]) * max(0, r[3] - r[1])
+
+    def area(r):
+        return max(0, r[2] - r[0]) * max(0, r[3] - r[1])
+
     union = area(a) + area(b) - inter
     return inter / union if union else 0.0
 
@@ -32,11 +36,11 @@ def _norm_text(t: str | None) -> str:
 def _same(a: Candidate, b: Candidate) -> bool:
     if a.page != b.page:
         return False
-    other_path = not set(a.sources) & set(b.sources)   # 다른 경로(모델)에서 나온 후보끼리인가
+    other_path = not set(a.sources) & set(b.sources)  # 다른 경로(모델)에서 나온 후보끼리인가
     ta, tb = _norm_text(a.text), _norm_text(b.text)
     if ta and tb:
         short = min(len(ta), len(tb))
-        same_text = ta == tb or (short >= 3 and (ta in tb or tb in ta))   # "5" ⊂ "518" 같은 우연 일치 제외
+        same_text = ta == tb or (short >= 3 and (ta in tb or tb in ta))  # "5" ⊂ "518" 같은 우연 일치 제외
         if same_text and _same_place(a.bbox, b.bbox, other_path):
             return True
     if a.category != b.category:
@@ -57,12 +61,17 @@ def _near(a: list[int] | None, b: list[int] | None) -> bool:
     (합성 포스터 깃발: Carbon [916,874,956,950] vs EXAONE [863,870,913,956])."""
     if not a or not b:
         return False
-    cy = lambda r: (r[0] + r[2]) / 2
-    cx = lambda r: (r[1] + r[3]) / 2
+
+    def cy(r):
+        return (r[0] + r[2]) / 2
+
+    def cx(r):
+        return (r[1] + r[3]) / 2
+
     if abs(cy(a) - cy(b)) > CENTER_NEAR or abs(cx(a) - cx(b)) > CENTER_NEAR:
         return False
     ha, hb, wa, wb = a[2] - a[0], b[2] - b[0], a[3] - a[1], b[3] - b[1]
-    return min(ha, hb) * 2 >= max(ha, hb) and min(wa, wb) * 2 >= max(wa, wb)   # 크기 2배 이내
+    return min(ha, hb) * 2 >= max(ha, hb) and min(wa, wb) * 2 >= max(wa, wb)  # 크기 2배 이내
 
 
 def _union(xs: list, ys: list) -> list:
@@ -81,7 +90,7 @@ def merge(groups: list[list[Candidate]]) -> list[Candidate]:
             hit.sources = _union(hit.sources, c.sources)
             hit.search_hints = _union(hit.search_hints, c.search_hints)
             hit.small_detail = hit.small_detail or c.small_detail
-            hit.certain = hit.certain and c.certain       # 한쪽이라도 불확실하면 불확실
+            hit.certain = hit.certain and c.certain  # 한쪽이라도 불확실하면 불확실
             if hit.bbox is None:
                 hit.bbox = c.bbox
             if not hit.text and c.text:

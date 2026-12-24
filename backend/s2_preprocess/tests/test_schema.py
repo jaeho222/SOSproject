@@ -1,4 +1,3 @@
-
 from PIL import Image
 
 from s2_preprocess import preprocess

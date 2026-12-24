@@ -17,9 +17,10 @@ bbox는 변환하지 않고 ③ 형식 그대로 결재 단계까지 넘긴다. 
 검색 실패·잘못된 응답을 '근거 0건'으로 읽으면 판결이 '특이 위험 미발견'으로 끝날 수 있기 때문.
 형식이 틀리면 InputFormatError를 던지고, judge()가 '추가 검토 필요'로 바꿔 돌려준다.
 """
+
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -54,6 +55,7 @@ def _ocr_texts(raw: dict) -> list[str]:
 # ③ 탐지 후보
 # ---------------------------------------------------------------------------
 
+
 class JudgeCandidate(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -61,10 +63,10 @@ class JudgeCandidate(BaseModel):
     description: str = ""
     sources: list[str] = Field(default_factory=list, description="carbon / carbon_zoom / exaone / ocr / text ...")
     page: int = 0
-    text: Optional[str] = None
-    bbox: Optional[list[float]] = Field(default=None, description="③ 형식 그대로: [위, 왼, 아래, 오른], 0~1000")
-    confidence: Optional[float] = None
-    crop_path: Optional[str] = None
+    text: str | None = None
+    bbox: list[float] | None = Field(default=None, description="③ 형식 그대로: [위, 왼, 아래, 오른], 0~1000")
+    confidence: float | None = None
+    crop_path: str | None = None
 
 
 class JudgeCandidates(BaseModel):
@@ -135,12 +137,12 @@ class EvidenceItem(BaseModel):
     source: str = ""
     score: float = 0.0
     matched_from: list[str] = Field(default_factory=list, description="'copy', 'ocr_0', 후보 id, 'date'")
-    title: Optional[str] = None
-    element: Optional[str] = None
-    result: Optional[str] = None
-    date: Optional[str] = None
-    matched: Optional[str] = None
-    ambiguous: Optional[bool] = None
+    title: str | None = None
+    element: str | None = None
+    result: str | None = None
+    date: str | None = None
+    matched: str | None = None
+    ambiguous: bool | None = None
 
     def display_title(self) -> str:
         if self.title:

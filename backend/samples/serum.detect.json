@@ -1,0 +1,176 @@
+{
+  "request_id": "serum",
+  "pages": [
+    {
+      "page": 0,
+      "scene": "화장품 병 하나를 가운데 둔 리플릿 표지",
+      "texts": [
+        {
+          "text": "보드레랩",
+          "bbox": [
+            79,
+            70,
+            109,
+            217
+          ]
+        },
+        {
+          "text": "로즈 앰플 세럼",
+          "bbox": [
+            155,
+            70,
+            225,
+            654
+          ]
+        },
+        {
+          "text": "인쇄용 리플릿 1/2",
+          "bbox": [
+            238,
+            72,
+            262,
+            300
+          ]
+        },
+        {
+          "text": "AMPOULE",
+          "bbox": [
+            647,
+            426,
+            664,
+            573
+          ]
+        }
+      ]
+    },
+    {
+      "page": 1,
+      "scene": "큰 숫자와 막대그래프가 있는 리플릿 안쪽 면",
+      "texts": [
+        {
+          "text": "잊지 말자, 더 깊게 침투",
+          "bbox": [
+            102,
+            70,
+            163,
+            786
+          ]
+        },
+        {
+          "text": "625%",
+          "bbox": [
+            286,
+            64,
+            463,
+            884
+          ]
+        },
+        {
+          "text": "사용 전후 흡수량 비교 (가상의 수치)",
+          "bbox": [
+            500,
+            72,
+            528,
+            581
+          ]
+        },
+        {
+          "text": "사용 전",
+          "bbox": [
+            924,
+            201,
+            948,
+            298
+          ]
+        },
+        {
+          "text": "사용 후",
+          "bbox": [
+            924,
+            531,
+            948,
+            628
+          ]
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "p0-c1",
+      "page": 0,
+      "category": "object",
+      "description": "붉은빛 병에 검은 뚜껑이 달린 화장품 용기",
+      "text": null,
+      "bbox": [
+        331,
+        380,
+        862,
+        620
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "앰플",
+        "세럼"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    },
+    {
+      "id": "p1-c1",
+      "page": 1,
+      "category": "text",
+      "description": "쪽 위쪽에 큰 글씨로 적힌 문구",
+      "text": "잊지 말자, 더 깊게 침투",
+      "bbox": [
+        102,
+        70,
+        163,
+        786
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "침투"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    },
+    {
+      "id": "p1-c2",
+      "page": 1,
+      "category": "text",
+      "description": "쪽 가운데를 차지하는 큰 숫자와 퍼센트 기호",
+      "text": "625%",
+      "bbox": [
+        286,
+        64,
+        463,
+        884
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "625",
+        "6.25"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    }
+  ],
+  "ocr_texts": [
+    "보드레랩",
+    "로즈 앰플 세럼",
+    "인쇄용 리플릿 1/2",
+    "AMPOULE",
+    "잊지 말자, 더 깊게 침투",
+    "625%",
+    "사용 전후 흡수량 비교 (가상의 수치)",
+    "사용 전",
+    "사용 후"
+  ]
+}

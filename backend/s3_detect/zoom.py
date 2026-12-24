@@ -2,6 +2,7 @@
 
 축소본이 아니라 **원본 해상도**에서 잘라야 한다. 줄인 이미지를 확대하면 깨진 픽셀만 커진다.
 """
+
 from __future__ import annotations
 
 import io
@@ -9,9 +10,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from s3_detect.clients import gemini
 from shared.schemas.candidates import Candidate, Source
-
-from .clients import gemini
 
 PROMPT = (Path(__file__).parent / "prompts" / "zoom.md").read_text(encoding="utf-8")
 
@@ -28,8 +28,8 @@ SCHEMA = {
     "required": ["description", "matches_previous", "correction", "text", "certain", "search_hints"],
 }
 
-PAD = 0.25        # bbox 주변 여유 (bbox 크기 대비)
-MIN_SIDE = 96     # 너무 작은 조각은 최소 이 크기(px)까지 넓혀서 자름
+PAD = 0.25  # bbox 주변 여유 (bbox 크기 대비)
+MIN_SIDE = 96  # 너무 작은 조각은 최소 이 크기(px)까지 넓혀서 자름
 SCALE = 2
 
 
@@ -49,13 +49,15 @@ def crop(original: Image.Image, bbox: list[int]) -> bytes:
 def recheck(c: Candidate, original: Image.Image, overview_png: bytes, effort: str = "low") -> tuple[Candidate, dict]:
     """후보 하나를 확대 재확인해서 갱신된 후보를 돌려준다."""
     prompt = PROMPT.format(category=c.category.value, description=c.description, text=c.text or "(없음)")
-    res, meta = gemini.generate_json(prompt, [overview_png, crop(original, c.bbox)], SCHEMA, effort=effort)
+    res, meta = gemini.generate_json(
+        prompt, [overview_png, crop(original, c.bbox)], SCHEMA, effort=effort, stage="zoom"
+    )
     out = c.model_copy(deep=True)
     out.sources = list(dict.fromkeys([*out.sources, Source.zoom]))
     out.certain = bool(res.get("certain"))
     out.search_hints = list(dict.fromkeys([*out.search_hints, *res.get("search_hints", [])]))
     if res.get("text") and (not out.text or not res.get("matches_previous")):
-        out.text = res["text"]          # 앞 묘사와 다르면 확대본에서 읽은 글자가 맞다
+        out.text = res["text"]  # 앞 묘사와 다르면 확대본에서 읽은 글자가 맞다
     if res.get("matches_previous"):
         out.zoom_note = f"확대 확인: {res['description']}"
     else:

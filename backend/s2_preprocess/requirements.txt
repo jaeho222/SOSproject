@@ -1,9 +1,0 @@
-# Python 3.11
-# Verified environment: Linux, CPU inference
-
-pymupdf==2.1
-Pillow==13.0.0
-pillow-heif==1.8.1
-paddleocr==3.7.0
-paddlepaddle==3.3.1
-pydantic==2.14.3

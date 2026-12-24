@@ -1,8 +1,6 @@
-
 import pymupdf as fitz
-from PIL import Image
 import pytest
-
+from PIL import Image
 
 from s2_preprocess.convert import convert_to_png
 
@@ -13,10 +11,7 @@ def test_jpg_to_png(tmp_path):
     Image.new("RGB", (800, 600), "white").save(input_path)
 
     # PNG 변환
-    output_paths = convert_to_png(
-        input_path,
-        tmp_path / "output"
-    )
+    output_paths = convert_to_png(input_path, tmp_path / "output")
 
     assert len(output_paths) == 1
 
@@ -35,10 +30,7 @@ def test_pdf_to_png(tmp_path):
         pdf.save(input_path)
 
     # PNG 변환
-    output_paths = convert_to_png(
-        input_path,
-        tmp_path / "output"
-    )
+    output_paths = convert_to_png(input_path, tmp_path / "output")
 
     assert len(output_paths) == 2
 
@@ -53,12 +45,13 @@ def test_corrupted_jpeg(tmp_path):
     fake_image = tmp_path / "broken.jpg"
     fake_image.write_bytes(b"not a real jpeg")
 
-    with pytest.raises(Exception):
+    with pytest.raises(OSError):
         convert_to_png(
             fake_image,
             tmp_path / "output",
         )
-        
+
+
 def test_transparent_png_preserves_black_foreground(tmp_path):
     from PIL import Image
 
@@ -88,7 +81,8 @@ def test_transparent_png_preserves_black_foreground(tmp_path):
 
         # 검은색 전경은 그대로
         assert result.getpixel((50, 50)) == (0, 0, 0)
-        
+
+
 def test_transparent_webp_preserves_black_foreground(tmp_path):
     from PIL import Image
 

@@ -1,9 +1,11 @@
-
 from pathlib import Path
 
+import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from s2_preprocess.ocr import extract_text
+pytest.importorskip("paddleocr")
+
+from s2_preprocess.ocr import extract_text  # noqa: E402
 
 
 def test_korean_ocr(tmp_path):
@@ -17,6 +19,7 @@ def test_korean_ocr(tmp_path):
 
     if not Path(font_path).exists():
         import pytest
+
         pytest.skip("NanumGothic 폰트가 설치되어 있지 않습니다.")
 
     font = ImageFont.truetype(font_path, 60)

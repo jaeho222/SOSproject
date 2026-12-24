@@ -12,31 +12,41 @@
 5. 결재자 요약 보정: 검증 때문에 종합 판정이 모델 결론과 달라지면 요약을 코드가 다시 쓰고,
    일부 항목만 검토로 내려간 경우에는 그 사실을 요약에 덧붙인다. 모델 원래 요약은 notes에 남긴다.
 """
+
 from __future__ import annotations
 
-from typing import Any, Optional
-
-from shared.schemas.verdict import Finding, Location, SourceRef, Verdict
+from typing import Any
 
 from s5_judge.inputs import JudgeCandidates, JudgeEvidence
+from shared.schemas.verdict import Finding, Location, SourceRef, Verdict
 
 # ① 입력의 채널 선택지 중 게시 후 고치거나 내리기 어려운 것 (정확히 일치할 때만 가중)
 # [제안] 채널 선택지는 ① 담당과 확정 필요
-HARD_TO_REVERT_CHANNELS = frozenset({
-    "현수막", "인쇄물", "옥외광고", "대중교통광고", "전광판", "TV", "라디오", "포장재",
-})
+HARD_TO_REVERT_CHANNELS = frozenset(
+    {
+        "현수막",
+        "인쇄물",
+        "옥외광고",
+        "대중교통광고",
+        "전광판",
+        "TV",
+        "라디오",
+        "포장재",
+    }
+)
 SOFT_CHANNELS = frozenset({"SNS", "웹", "앱", "이메일", "유튜브", "블로그"})
+CHANNELS = HARD_TO_REVERT_CHANNELS | SOFT_CHANNELS
 _UP = {"low": "medium", "medium": "high", "high": "high"}
 _ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
-def is_hard_to_revert(channel: Optional[str]) -> bool:
+def is_hard_to_revert(channel: str | None) -> bool:
     return bool(channel) and channel.strip() in HARD_TO_REVERT_CHANNELS
 
 
 def verify(
     raw: dict[str, Any],
-    meta_channel: Optional[str],
+    meta_channel: str | None,
     upload_id: str,
     candidates: JudgeCandidates,
     evidence: JudgeEvidence,
@@ -49,7 +59,7 @@ def verify(
     notes: list[str] = []
     findings: list[Finding] = []
 
-    if meta_channel and meta_channel.strip() not in HARD_TO_REVERT_CHANNELS | SOFT_CHANNELS:
+    if meta_channel and meta_channel.strip() not in CHANNELS:
         notes.append(f"채널 '{meta_channel}'이 정해진 선택지에 없어 채널 가중을 적용하지 않음")
 
     raw_findings = raw.get("findings", []) or []
@@ -85,24 +95,27 @@ def verify(
             risk = _UP[risk]
             finding_notes.append(f"되돌리기 어려운 채널({meta_channel})이라 위험도를 한 단계 올림")
 
-        findings.append(Finding(
-            id=f"f{i}",
-            status=status,
-            risk_level=risk,
-            confidence=f.get("confidence", "low"),
-            title=f.get("title", ""),
-            problem=f.get("problem", ""),
-            explanation=f.get("explanation", ""),
-            evidence=[
-                SourceRef(id=eid, title=evidence_by_id[eid].display_title(),
-                          source=evidence_by_id[eid].source or None)
-                for eid in valid
-            ],
-            candidate_ids=cand_ids,
-            locations=locations,
-            suggestion=f.get("suggestion") or None,
-            notes=finding_notes,
-        ))
+        findings.append(
+            Finding(
+                id=f"f{i}",
+                status=status,
+                risk_level=risk,
+                confidence=f.get("confidence", "low"),
+                title=f.get("title", ""),
+                problem=f.get("problem", ""),
+                explanation=f.get("explanation", ""),
+                evidence=[
+                    SourceRef(
+                        id=eid, title=evidence_by_id[eid].display_title(), source=evidence_by_id[eid].source or None
+                    )
+                    for eid in valid
+                ],
+                candidate_ids=cand_ids,
+                locations=locations,
+                suggestion=f.get("suggestion") or None,
+                notes=finding_notes,
+            )
+        )
 
     # 위험 후보를 먼저, 그 안에서 위험도 높은 순
     findings.sort(key=lambda x: (x.status != "위험 후보", _ORDER[x.risk_level]))
@@ -133,16 +146,22 @@ def verify(
     )
 
 
-def _reconcile_summary(model_summary: str, overall: str, raw_findings: list, n_risk: int, n_review: int,
-                       notes: list[str]) -> str:
+def _reconcile_summary(
+    model_summary: str, overall: str, raw_findings: list, n_risk: int, n_review: int, notes: list[str]
+) -> str:
     """검증 결과와 모델 요약이 어긋나지 않게 맞춘다."""
     model_overall = "위험 후보" if raw_findings else "특이 위험 미발견"
     if overall != model_overall:
         # 모델은 위험을 주장했지만 근거가 하나도 검증되지 않은 경우
         notes.append(f"모델 원래 요약(근거 검증 실패로 대체함): {model_summary}")
-        return (f"자동 판결이 제시한 위험 {n_review}건은 검색된 근거로 확인되지 않았습니다. "
-                "확정된 위험은 아니지만, 게시 전 담당자가 직접 검토해 주세요.")
+        return (
+            f"자동 판결이 제시한 위험 {n_review}건은 검색된 근거로 확인되지 않았습니다. "
+            "확정된 위험은 아니지만, 게시 전 담당자가 직접 검토해 주세요."
+        )
     if n_review and n_risk:
-        return (f"{model_summary} (단, {n_review}건은 근거를 확인하지 못해 '추가 검토 필요'로 따로 분류했습니다.)"
-                if model_summary else f"위험 후보 {n_risk}건, 근거 미확인으로 추가 검토가 필요한 항목 {n_review}건이 있습니다.")
+        return (
+            f"{model_summary} (단, {n_review}건은 근거를 확인하지 못해 '추가 검토 필요'로 따로 분류했습니다.)"
+            if model_summary
+            else f"위험 후보 {n_risk}건, 근거 미확인으로 추가 검토가 필요한 항목 {n_review}건이 있습니다."
+        )
     return model_summary

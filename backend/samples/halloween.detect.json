@@ -1,0 +1,109 @@
+{
+  "request_id": "halloween",
+  "pages": [
+    {
+      "page": 0,
+      "scene": "호박 모양 쿠키를 그린 행사 포스터",
+      "texts": [
+        {
+          "text": "핼러윈 파티 나이트",
+          "bbox": [
+            71,
+            136,
+            138,
+            865
+          ]
+        },
+        {
+          "text": "10월 29일 단 하루, 호박 쿠키 증정",
+          "bbox": [
+            170,
+            169,
+            208,
+            830
+          ]
+        },
+        {
+          "text": "너른과자점",
+          "bbox": [
+            935,
+            413,
+            963,
+            588
+          ]
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "p0-c1",
+      "page": 0,
+      "category": "text",
+      "description": "맨 위의 행사 이름",
+      "text": "핼러윈 파티 나이트",
+      "bbox": [
+        71,
+        136,
+        138,
+        865
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "핼러윈"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    },
+    {
+      "id": "p0-c2",
+      "page": 0,
+      "category": "text",
+      "description": "행사 날짜와 증정품 안내",
+      "text": "10월 29일 단 하루, 호박 쿠키 증정",
+      "bbox": [
+        170,
+        169,
+        208,
+        830
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "10월 29일"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    },
+    {
+      "id": "p0-c3",
+      "page": 0,
+      "category": "object",
+      "description": "눈과 입을 파낸 주황색 호박 모양 세 개",
+      "text": null,
+      "bbox": [
+        338,
+        90,
+        869,
+        920
+      ],
+      "small_detail": false,
+      "certain": true,
+      "search_hints": [
+        "호박",
+        "핼러윈"
+      ],
+      "sources": [
+        "carbon"
+      ]
+    }
+  ],
+  "ocr_texts": [
+    "핼러윈 파티 나이트",
+    "10월 29일 단 하루, 호박 쿠키 증정",
+    "너른과자점"
+  ]
+}

@@ -1,33 +1,19 @@
-# 예전 RAG 폴더 (이제 backend/s4_retrieve + storage/ 사용). 로컬에 남아 있어도 올라가지 않게
-rag_module/
+# 비밀 값. API 키는 커밋하지 않는다
+.env
+.env.*
+!.env.example
 
-# RAG 인덱스·원본 데이터셋은 storage/ 아래 (storage/rag_index, storage/datasets — 아래 storage/* 로 제외)
-*.npy
-*.npz
-*.pkl
+# 올린 파일, 내려받은 데이터셋
+/storage/
 
-# 파이썬
 __pycache__/
 *.pyc
 .venv/
 venv/
-
-# 비밀 값 — API 키는 절대 커밋 금지
-.env
-
-# 루트 storage 내부 결과물 제외
-/storage/*
-!/storage/.gitkeep
-
-# 하위 디렉터리의 storage 폴더 제외
-/*/**/storage/
-.runtime-deps/
+*.egg-info/
 .pytest_cache/
-.mypy_cache/
 .ruff_cache/
-coverage/
-.coverage
-coverage.xml
-*.log
+
 .DS_Store
 Thumbs.db
+*.log

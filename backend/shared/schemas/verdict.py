@@ -2,7 +2,8 @@
 
 ⑤ 담당(장건희)이 정하는 형식.
 """
-from typing import Literal, Optional
+
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +15,7 @@ Overall = Literal["위험 후보", "추가 검토 필요", "특이 위험 미발
 class SourceRef(BaseModel):
     id: str
     title: str
-    source: Optional[str] = None
+    source: str | None = None
 
 
 class Location(BaseModel):
@@ -22,7 +23,7 @@ class Location(BaseModel):
 
     candidate_id: str
     page: int = 0
-    bbox: Optional[list[float]] = Field(default=None, description="③ 탐지와 같은 형식: [위, 왼, 아래, 오른], 0~1000")
+    bbox: list[float] | None = Field(default=None, description="③ 탐지와 같은 형식: [위, 왼, 아래, 오른], 0~1000")
 
 
 class Finding(BaseModel):
@@ -36,7 +37,7 @@ class Finding(BaseModel):
     evidence: list[SourceRef] = Field(default_factory=list, description="검색 결과에서 확인된 근거와 출처")
     candidate_ids: list[str] = Field(default_factory=list)
     locations: list[Location] = Field(default_factory=list, description="결재 화면 표시 위치 (페이지 포함)")
-    suggestion: Optional[str] = Field(default=None, description="대체 문구나 수정 방향")
+    suggestion: str | None = Field(default=None, description="대체 문구나 수정 방향")
     notes: list[str] = Field(default_factory=list, description="코드 검증이 남긴 메모 (근거 누락, 채널 가중 등)")
 
 
@@ -48,5 +49,5 @@ class Verdict(BaseModel):
     model: str = Field(description="실제로 응답한 모델 (fallback이 돌면 설정값과 다를 수 있음)")
     effort: str
     refused: bool = False
-    refusal_category: Optional[str] = None
+    refusal_category: str | None = None
     notes: list[str] = Field(default_factory=list)

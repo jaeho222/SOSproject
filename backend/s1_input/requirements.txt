@@ -1,9 +1,0 @@
-# FastAPI upload service.
-fastapi
-uvicorn
-python-multipart>=0.0.20
-
-# Dependencies used by the preprocessing step imported by the upload route.
-PyMuPDF
-Pillow
-pillow-heif

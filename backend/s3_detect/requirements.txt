@@ -1,5 +1,0 @@
-# ③ 탐지 — Gemini 4 Carbon 호출 (httpx), 원본 자르기 (Pillow)
-httpx
-Pillow
-python-dotenv
-pydantic>=2.0

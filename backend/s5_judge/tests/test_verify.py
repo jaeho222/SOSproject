@@ -3,8 +3,16 @@ from s5_judge.verify import is_hard_to_revert, verify
 
 
 def _finding(**kw):
-    base = dict(title="t", problem="p", explanation="e", risk_level="medium", confidence="high",
-                candidate_ids=[], evidence_ids=[], suggestion="s")
+    base = dict(
+        title="t",
+        problem="p",
+        explanation="e",
+        risk_level="medium",
+        confidence="high",
+        candidate_ids=[],
+        evidence_ids=[],
+        suggestion="s",
+    )
     base.update(kw)
     return base
 
@@ -15,8 +23,13 @@ def _run(raw, parsed, channel="SNS", candidates=None):
 
 
 def test_valid_evidence_becomes_risk_candidate(parsed_tankday):
-    v = _run({"findings": [_finding(evidence_ids=["case:starbucks-tankday-2026", "lex:탱크데이"])],
-              "approver_summary": "위험"}, parsed_tankday)
+    v = _run(
+        {
+            "findings": [_finding(evidence_ids=["case:starbucks-tankday-2026", "lex:탱크데이"])],
+            "approver_summary": "위험",
+        },
+        parsed_tankday,
+    )
     assert v.overall == "위험 후보"
     assert v.approver_summary == "위험"
     ev = v.findings[0].evidence
@@ -37,8 +50,7 @@ def test_invented_evidence_id_is_downgraded_to_review(parsed_tankday):
 
 def test_mixed_real_and_invented_evidence_goes_to_review(parsed_tankday):
     """[리뷰 P1] 진짜 근거와 가짜 근거를 섞어 인용하면 검증을 통과하면 안 된다."""
-    v = _run({"findings": [_finding(evidence_ids=["lex:탱크데이", "nope"])], "approver_summary": "s"},
-             parsed_tankday)
+    v = _run({"findings": [_finding(evidence_ids=["lex:탱크데이", "nope"])], "approver_summary": "s"}, parsed_tankday)
     f = v.findings[0]
     assert f.status == "추가 검토 필요"
     assert v.overall == "추가 검토 필요"
@@ -64,10 +76,13 @@ def test_summary_rewritten_when_all_findings_fail_verification(parsed_tankday):
 
 
 def test_summary_mentions_partial_downgrade(parsed_tankday):
-    raw = {"findings": [
-        _finding(title="ok", evidence_ids=["lex:탱크데이"]),
-        _finding(title="bad", evidence_ids=["fake:1"]),
-    ], "approver_summary": "위험 2건"}
+    raw = {
+        "findings": [
+            _finding(title="ok", evidence_ids=["lex:탱크데이"]),
+            _finding(title="bad", evidence_ids=["fake:1"]),
+        ],
+        "approver_summary": "위험 2건",
+    }
     v = _run(raw, parsed_tankday)
     assert v.overall == "위험 후보"
     assert v.approver_summary.startswith("위험 2건")
@@ -102,12 +117,18 @@ def test_unknown_channel_is_noted(parsed_tankday):
 
 def test_locations_keep_page_and_candidates_without_bbox(parsed_tankday):
     """[리뷰 P2] 여러 페이지 자료에서 페이지 번호가 위치에 남아야 한다."""
-    cands = parse_candidates({"candidates": [
-        {"id": "c1", "description": "깃발", "sources": ["carbon"], "page": 2, "bbox": [100, 200, 400, 600]},
-        {"id": "c2", "description": "글자", "sources": ["ocr"], "page": 3},
-    ]})
-    raw = {"findings": [_finding(candidate_ids=["c1", "c2", "c9"], evidence_ids=["lex:탱크데이"])],
-           "approver_summary": "s"}
+    cands = parse_candidates(
+        {
+            "candidates": [
+                {"id": "c1", "description": "깃발", "sources": ["carbon"], "page": 2, "bbox": [100, 200, 400, 600]},
+                {"id": "c2", "description": "글자", "sources": ["ocr"], "page": 3},
+            ]
+        }
+    )
+    raw = {
+        "findings": [_finding(candidate_ids=["c1", "c2", "c9"], evidence_ids=["lex:탱크데이"])],
+        "approver_summary": "s",
+    }
     f = _run(raw, parsed_tankday, candidates=cands).findings[0]
     assert f.candidate_ids == ["c1", "c2"]
     assert [(loc.candidate_id, loc.page, loc.bbox) for loc in f.locations] == [
@@ -119,19 +140,24 @@ def test_locations_keep_page_and_candidates_without_bbox(parsed_tankday):
 
 def test_duplicate_candidate_ids_removed(parsed_tankday):
     """[리뷰 P3] 같은 후보가 여러 번 들어가면 안 된다."""
-    raw = {"findings": [_finding(candidate_ids=["t1", "t2", "t1"], evidence_ids=["lex:탱크데이"])],
-           "approver_summary": "s"}
+    raw = {
+        "findings": [_finding(candidate_ids=["t1", "t2", "t1"], evidence_ids=["lex:탱크데이"])],
+        "approver_summary": "s",
+    }
     f = _run(raw, parsed_tankday).findings[0]
     assert f.candidate_ids == ["t1", "t2"]
     assert len(f.locations) == 2
 
 
 def test_findings_sorted_risk_first(parsed_tankday):
-    raw = {"findings": [
-        _finding(title="review", risk_level="high", evidence_ids=[]),
-        _finding(title="low", risk_level="low", evidence_ids=["lex:탱크데이"]),
-        _finding(title="high", risk_level="high", evidence_ids=["lex:탱크데이"]),
-    ], "approver_summary": "s"}
+    raw = {
+        "findings": [
+            _finding(title="review", risk_level="high", evidence_ids=[]),
+            _finding(title="low", risk_level="low", evidence_ids=["lex:탱크데이"]),
+            _finding(title="high", risk_level="high", evidence_ids=["lex:탱크데이"]),
+        ],
+        "approver_summary": "s",
+    }
     v = _run(raw, parsed_tankday)
     assert [f.title for f in v.findings] == ["high", "low", "review"]
     assert [f.id for f in v.findings] == ["f1", "f2", "f3"]

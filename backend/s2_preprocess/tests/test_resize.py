@@ -1,9 +1,8 @@
-
 from PIL import Image
 
 from s2_preprocess.resize import (
-    resize_image,
     bbox_to_original,
+    resize_image,
 )
 
 

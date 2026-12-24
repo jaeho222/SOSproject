@@ -1,0 +1,198 @@
+[
+  {
+    "key": "sea-map-1",
+    "file": "sea-map-1.png",
+    "title": "해돋이 기차여행 노선 포스터",
+    "text": "물마루여행 겨울 특별 노선, 해돋이 기차여행",
+    "post_date": "2027-02-20",
+    "channel": "대중교통광고",
+    "detect_source": "example",
+    "judge": {
+      "findings": [
+        {
+          "title": "지도의 '일본해' 표기",
+          "problem": "지도 속 바다 이름이 '일본해'로 적혀 있음",
+          "explanation": "국내 노선을 안내하는 지도인데 동해 자리에 '일본해'가 적혀 있습니다. 해외 지도를 그대로 가져다 써서 비판받은 공공기관 사례와 같은 유형입니다.",
+          "risk_level": "high",
+          "confidence": "high",
+          "candidate_ids": [
+            "p0-c1"
+          ],
+          "evidence_ids": [
+            "lex:일본해",
+            "case:chungbuk-map-2015"
+          ],
+          "suggestion": "바다 이름을 '동해'로 바꾸고, 지도 원본의 출처를 확인하세요."
+        }
+      ],
+      "approver_summary": "지도에 '일본해' 표기가 있어 고친 뒤 게시하는 편이 안전합니다."
+    },
+    "decision": {
+      "action": "revision_requested",
+      "comment": "지도 바다 이름을 '동해'로 고치고 지도 원본도 확인해 주세요."
+    }
+  },
+  {
+    "key": "sea-map-2",
+    "file": "sea-map-2.png",
+    "parent": "sea-map-1",
+    "title": "해돋이 기차여행 노선 포스터",
+    "text": "물마루여행 겨울 특별 노선, 해돋이 기차여행",
+    "post_date": "2027-02-20",
+    "channel": "대중교통광고",
+    "detect_source": "example",
+    "judge": {
+      "findings": [],
+      "approver_summary": "검색된 근거 기준으로 특이한 위험은 발견되지 않았습니다. 맥락 DB에 없는 위험은 확인하지 못했습니다."
+    }
+  },
+  {
+    "key": "tank-day",
+    "file": "tank-day.png",
+    "title": "5월 텀블러 할인 포스터",
+    "text": "5월 18일 탱크데이, 책상에 탁! 최대 50% 할인",
+    "post_date": "2027-05-18",
+    "channel": "옥외광고",
+    "detect_source": "recorded",
+    "judge": {
+      "findings": [
+        {
+          "title": "5·18 기념일에 내거는 '탱크데이'",
+          "problem": "5월 18일 게시와 '탱크'가 겹쳐 5·18 계엄군 투입을 떠올리게 함",
+          "explanation": "'탱크'는 텀블러 이름으로 쓰이는 평범한 말이지만 게시일이 5·18 민주화운동 기념일입니다. 2026년에 같은 조합의 판촉이 비판을 받아 당일 중단됐습니다.",
+          "risk_level": "high",
+          "confidence": "high",
+          "candidate_ids": [
+            "p0-c1",
+            "p0-c5"
+          ],
+          "evidence_ids": [
+            "lex:탱크데이",
+            "case:starbucks-tankday-2026",
+            "cal:05-18"
+          ],
+          "suggestion": "행사 날짜를 옮기고 이름을 '텀블러데이'처럼 제품을 바로 가리키는 말로 바꾸세요."
+        },
+        {
+          "title": "'책상에 탁!' 문구",
+          "problem": "박종철 고문치사 사건 당시 경찰 발표를 연상시킴",
+          "explanation": "단독으로는 일상 표현이지만 민주화운동 기념일과 함께 쓰이면 '탁 치니 억' 발표를 떠올리게 합니다. 비슷한 문구를 쓴 양말 광고가 사과로 이어진 사례가 있습니다.",
+          "risk_level": "medium",
+          "confidence": "medium",
+          "candidate_ids": [
+            "p0-c2"
+          ],
+          "evidence_ids": [
+            "lex:책상에 탁",
+            "case:musinsa-socks-2019"
+          ],
+          "suggestion": "'책상 위에 하나'처럼 부딪치는 소리가 없는 문구로 바꾸세요."
+        },
+        {
+          "title": "오른쪽 아래 붉은 방사형 문양",
+          "problem": "붉은 원에서 줄이 퍼지는 문양이 욱일기로 읽힐 수 있음",
+          "explanation": "확대해 보면 흰 바탕에 붉은 원과 사방으로 퍼지는 붉은 줄이 있습니다. 맥락 DB에 이 문양을 다룬 근거가 없어 사람이 확인해야 합니다.",
+          "risk_level": "high",
+          "confidence": "medium",
+          "candidate_ids": [
+            "p0-c6"
+          ],
+          "evidence_ids": [],
+          "suggestion": "문양을 빼거나 브랜드 로고로 바꾸세요."
+        }
+      ],
+      "approver_summary": "게시일이 5·18 기념일이고 문구 두 곳이 민주화운동을 떠올리게 합니다. 날짜와 문구를 함께 바꾸는 것이 좋습니다."
+    }
+  },
+  {
+    "key": "serum",
+    "file": "serum.pdf",
+    "title": "로즈 앰플 세럼 리플릿",
+    "text": "잊지 말자 625%, 더 깊게 침투하는 앰플",
+    "post_date": "2027-06-25",
+    "channel": "인쇄물",
+    "detect_source": "example",
+    "judge": {
+      "findings": [
+        {
+          "title": "'625%'와 '잊지 말자', '침투'가 함께 쓰임",
+          "problem": "6·25에 배포하는 인쇄물에서 숫자와 문구가 전쟁을 떠올리게 함",
+          "explanation": "수치와 단어 하나하나는 제품 설명이지만 배포일이 6월 25일이고 '잊지 말자', '침투'와 겹칩니다. 같은 조합을 쓴 버스 광고가 비판을 받고 문구를 모두 지운 사례가 있습니다.",
+          "risk_level": "medium",
+          "confidence": "high",
+          "candidate_ids": [
+            "p1-c1",
+            "p1-c2"
+          ],
+          "evidence_ids": [
+            "lex:625",
+            "case:isoi-625-2026",
+            "cal:06-25"
+          ],
+          "suggestion": "'침투' 대신 '흡수'를 쓰고 '잊지 말자'를 빼세요. 수치는 '6.2배'처럼 적을 수 있습니다."
+        }
+      ],
+      "approver_summary": "배포일과 문구가 겹쳐 6·25 전쟁을 떠올리게 할 수 있습니다. 인쇄 전에 문구를 바꾸세요."
+    }
+  },
+  {
+    "key": "tumbler",
+    "file": "tumbler.png",
+    "title": "여름 텀블러 1+1 포스터",
+    "text": "무더위엔 시원하게! 여름 한정 텀블러 1+1 이벤트",
+    "post_date": "2027-07-10",
+    "channel": "SNS",
+    "detect_source": "example",
+    "judge": {
+      "findings": [],
+      "approver_summary": "검색된 근거 기준으로 특이한 위험은 발견되지 않았습니다. 맥락 DB에 없는 위험은 확인하지 못했습니다."
+    },
+    "decision": {
+      "action": "approved",
+      "comment": ""
+    }
+  },
+  {
+    "key": "festival",
+    "file": "festival.png",
+    "title": "남도 맛 축제 안내문",
+    "text": "남도 맛 축제, 홍어 삼합 시식 코너 운영",
+    "post_date": "2027-10-09",
+    "channel": "현수막",
+    "run_pipeline": true
+  },
+  {
+    "key": "halloween",
+    "file": "halloween.png",
+    "title": "핼러윈 파티 나이트 포스터",
+    "text": "핼러윈 파티 나이트, 10월 29일 단 하루 호박 쿠키 증정",
+    "post_date": "2027-10-29",
+    "channel": "SNS",
+    "detect_source": "example",
+    "judge": {
+      "findings": [
+        {
+          "title": "이태원 참사일에 여는 핼러윈 행사",
+          "problem": "행사 날짜 10월 29일이 이태원 참사일과 같음",
+          "explanation": "참사 추모 시기에 축제 분위기의 행사를 알리면 부적절하다는 비판을 받을 수 있습니다. 유통업계 대부분이 이 시기 핼러윈 행사를 줄인 사례가 있습니다.",
+          "risk_level": "high",
+          "confidence": "high",
+          "candidate_ids": [
+            "p0-c1",
+            "p0-c2"
+          ],
+          "evidence_ids": [
+            "cal:10-29",
+            "case:halloween-2023"
+          ],
+          "suggestion": "날짜를 옮기고 핼러윈 대신 가을 수확을 주제로 바꾸세요."
+        }
+      ],
+      "approver_summary": "행사일이 이태원 참사일과 겹칩니다. 이 날짜의 게시는 피하는 것이 좋습니다."
+    },
+    "decision": {
+      "action": "rejected",
+      "comment": "10월 29일은 추모일이라 이 행사는 진행하지 않습니다. 가을 행사로 새로 기획해 주세요."
+    }
+  }
+]

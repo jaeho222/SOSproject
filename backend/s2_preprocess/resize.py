@@ -1,5 +1,5 @@
-
 from pathlib import Path
+
 from PIL import Image
 
 
@@ -20,18 +20,12 @@ def resize_image(input_path, output_path, max_size=1536):
     with Image.open(input_path) as image:
         original_width, original_height = image.size
 
-        scale = min(
-            1.0,
-            max_size / max(original_width, original_height)
-        )
+        scale = min(1.0, max_size / max(original_width, original_height))
 
         new_width = max(1, round(original_width * scale))
         new_height = max(1, round(original_height * scale))
 
-        resized = image.resize(
-            (new_width, new_height),
-            Image.Resampling.LANCZOS
-        )
+        resized = image.resize((new_width, new_height), Image.Resampling.LANCZOS)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         resized.save(output_path, format="PNG")
@@ -55,8 +49,7 @@ def bbox_to_original(bbox, original_size, resized_size):
     original_width, original_height = original_size
     resized_width, resized_height = resized_size
 
-    if min(original_width, original_height,
-           resized_width, resized_height) <= 0:
+    if min(original_width, original_height, resized_width, resized_height) <= 0:
         raise ValueError("이미지 크기는 0보다 커야 합니다.")
 
     x1, y1, x2, y2 = bbox

@@ -1,13 +1,14 @@
-
 import json
 import uuid
 from pathlib import Path
 
-from .convert import convert_to_png
-from .resize import resize_image
+from PIL import Image
+
+from s2_preprocess.convert import convert_to_png
+from s2_preprocess.resize import resize_image
 
 
-def preprocess(file_path, output_root=None, dpi=200):
+def preprocess(file_path, output_root=None, dpi=200, document_id=None, max_pages=20):
     """
     입력 파일을 페이지별 PNG로 변환하고
     모델용 축소 이미지를 생성한다.
@@ -18,7 +19,7 @@ def preprocess(file_path, output_root=None, dpi=200):
     if output_root is None:
         output_root = Path(__file__).resolve().parents[2] / "storage"
 
-    document_id = f"doc_{uuid.uuid4().hex[:12]}"
+    document_id = document_id or f"doc_{uuid.uuid4().hex[:12]}"
     output_dir = Path(output_root) / document_id
 
     original_dir = output_dir / "original"
@@ -28,16 +29,13 @@ def preprocess(file_path, output_root=None, dpi=200):
         file_path,
         original_dir,
         dpi=dpi,
+        max_pages=max_pages,
     )
 
     pages = []
 
-    for page_number, original_path in enumerate(
-        original_paths, start=1
-    ):
-        model_path = (
-            model_dir / f"page_{page_number:03d}_model.png"
-        )
+    for page_number, original_path in enumerate(original_paths, start=1):
+        model_path = model_dir / f"page_{page_number:03d}_model.png"
 
         info = resize_image(
             original_path,
@@ -45,14 +43,21 @@ def preprocess(file_path, output_root=None, dpi=200):
             max_size=1536,
         )
 
-        pages.append({
-            "page_number": page_number,
-            "original_image": str(Path(original_path)),
-            "model_image": str(model_path),
-            "original_size": info["original_size"],
-            "model_size": info["resized_size"],
-            "ocr": None,
-        })
+        # 목록과 비교 화면에 쓰는 작은 그림
+        with Image.open(model_path) as image:
+            image.thumbnail((480, 480))
+            image.convert("RGB").save(output_dir / f"thumb_{page_number:03d}.jpg", quality=82)
+
+        pages.append(
+            {
+                "page_number": page_number,
+                "original_image": str(Path(original_path)),
+                "model_image": str(model_path),
+                "original_size": info["original_size"],
+                "model_size": info["resized_size"],
+                "ocr": None,
+            }
+        )
 
     result = {
         "document_id": document_id,
@@ -72,7 +77,6 @@ def preprocess(file_path, output_root=None, dpi=200):
 
 
 def run_document_ocr(preprocessed):
-
     """
     전처리가 끝난 문서에 OCR을 실행한다.
 
@@ -82,8 +86,9 @@ def run_document_ocr(preprocessed):
     if not preprocessed.get("pages"):
         raise ValueError("OCR을 실행할 페이지가 없습니다.")
     # OCR을 실행할 때만 PaddleOCR을 불러온다.
-    from .ocr import extract_text
     from paddleocr import PaddleOCR
+
+    from s2_preprocess.ocr import extract_text
 
     engine = PaddleOCR(
         lang="korean",
@@ -99,10 +104,7 @@ def run_document_ocr(preprocessed):
             ocr_engine=engine,
         )
 
-    output_dir = (
-        Path(preprocessed["pages"][0]["original_image"])
-        .parent.parent
-    )
+    output_dir = Path(preprocessed["pages"][0]["original_image"]).parent.parent
 
     with open(
         output_dir / "ocr_result.json",

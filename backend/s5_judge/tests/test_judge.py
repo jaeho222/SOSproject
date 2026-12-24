@@ -6,8 +6,7 @@ import pytest
 from s5_judge.clients.claude import ClaudeResult, _to_result
 from s5_judge.inputs import InputFormatError, parse_candidates, parse_evidence
 from s5_judge.judge import JUDGE_OUTPUT_SCHEMA, JudgeMeta, build_content, judge
-
-from .conftest import FakeClient
+from s5_judge.tests.conftest import FakeClient
 
 
 def _ok(output, model="claude-opus-5-5"):
@@ -16,14 +15,25 @@ def _ok(output, model="claude-opus-5-5"):
 
 def test_normal_path_runs_verify(tankday):
     meta, cands, evid = tankday
-    client = FakeClient(_ok({
-        "findings": [{
-            "title": "5·18 게시일과 '탱크' 조합", "problem": "p", "explanation": "e",
-            "risk_level": "high", "confidence": "high", "candidate_ids": ["t1"],
-            "evidence_ids": ["lex:탱크데이"], "suggestion": "다른 날짜로 게시",
-        }],
-        "approver_summary": "위험",
-    }))
+    client = FakeClient(
+        _ok(
+            {
+                "findings": [
+                    {
+                        "title": "5·18 게시일과 '탱크' 조합",
+                        "problem": "p",
+                        "explanation": "e",
+                        "risk_level": "high",
+                        "confidence": "high",
+                        "candidate_ids": ["t1"],
+                        "evidence_ids": ["lex:탱크데이"],
+                        "suggestion": "다른 날짜로 게시",
+                    }
+                ],
+                "approver_summary": "위험",
+            }
+        )
+    )
     v = judge(meta, cands, evid, client=client)
     assert v.overall == "위험 후보"
     assert v.model == "claude-opus-5-5" and v.effort == "medium"
@@ -61,14 +71,17 @@ def test_bad_input_returns_review_verdict():
     assert any("판결 호출 실패" in n for n in v.notes)
 
 
-@pytest.mark.parametrize("bad_evidence", [
-    None,
-    {"error": "retrieval unavailable"},
-    {"lexicon_hits": [], "similar_cases": [], "similar_examples": []},  # /retrieve 응답을 잘못 넘긴 경우
-    {"evidence": "nope"},
-    {"evidence": [{"text": "id와 kind가 없음"}]},
-    "문자열",
-])
+@pytest.mark.parametrize(
+    "bad_evidence",
+    [
+        None,
+        {"error": "retrieval unavailable"},
+        {"lexicon_hits": [], "similar_cases": [], "similar_examples": []},  # /retrieve 응답을 잘못 넘긴 경우
+        {"evidence": "nope"},
+        {"evidence": [{"text": "id와 kind가 없음"}]},
+        "문자열",
+    ],
+)
 def test_broken_evidence_is_not_treated_as_no_evidence(tankday, bad_evidence):
     """[리뷰 2차 P2] 검색 실패·잘못된 응답이 '근거 0건 → 특이 위험 미발견'으로 끝나면 안 된다."""
     meta, cands, _ = tankday
@@ -86,16 +99,19 @@ def test_empty_evidence_is_still_valid(clean):
     assert v.overall == "특이 위험 미발견"
 
 
-@pytest.mark.parametrize("bad_candidates", [
-    {"error": "detect failed"},
-    {"request_id": "r"},  # 후보 목록 키 없음
-    {"candidates": None},
-    {"candidates": ["문자열 후보"]},
-    # [리뷰 3차 P1] 항목 안의 형식 오류도 예외가 밖으로 나가면 안 된다
-    {"candidates": [{"description": "깃발"}]},  # id 없음
-    {"candidates": [{"id": "c1", "bbox": "0,0,1,1"}]},  # bbox 타입 오류
-    {"candidates": [], "ocr_texts": 3},  # OCR 형식 오류
-])
+@pytest.mark.parametrize(
+    "bad_candidates",
+    [
+        {"error": "detect failed"},
+        {"request_id": "r"},  # 후보 목록 키 없음
+        {"candidates": None},
+        {"candidates": ["문자열 후보"]},
+        # [리뷰 3차 P1] 항목 안의 형식 오류도 예외가 밖으로 나가면 안 된다
+        {"candidates": [{"description": "깃발"}]},  # id 없음
+        {"candidates": [{"id": "c1", "bbox": "0,0,1,1"}]},  # bbox 타입 오류
+        {"candidates": [], "ocr_texts": 3},  # OCR 형식 오류
+    ],
+)
 def test_broken_candidates_go_to_review(tankday, bad_candidates):
     meta, _, evid = tankday
     client = FakeClient(_ok({"findings": []}))
@@ -116,8 +132,12 @@ def test_ocr_text_string_is_not_split_into_characters():
 def test_null_error_key_is_not_an_error(tankday):
     """[리뷰 3차 P3] "error": null 은 정상 응답."""
     meta, cands, evid = tankday
-    v = judge(meta, {**cands, "error": None}, {**evid, "error": None},
-              client=FakeClient(_ok({"findings": [], "approver_summary": "없음"})))
+    v = judge(
+        meta,
+        {**cands, "error": None},
+        {**evid, "error": None},
+        client=FakeClient(_ok({"findings": [], "approver_summary": "없음"})),
+    )
     assert v.overall == "특이 위험 미발견"
 
 
@@ -168,11 +188,23 @@ def test_content_carries_date_text_and_evidence_ids(tankday):
 def test_search_hints_not_sent_to_judge(tankday):
     """[PR #5 승인 리뷰] ③의 search_hints는 ④ 검색용이라 판결 프롬프트에 들어가면 안 된다."""
     meta, _, evid = tankday
-    cands = parse_candidates({"candidates": [{
-        "id": "c1", "category": "상징", "description": "녹색 차량 형태 그림", "sources": ["carbon"],
-        "small_detail": True, "certain": False, "zoom_note": "확대해 보니 포신 모양은 없음",
-        "search_hints": ["광주민주화운동", "탱크데이"], "internal_score": 0.3,
-    }]})
+    cands = parse_candidates(
+        {
+            "candidates": [
+                {
+                    "id": "c1",
+                    "category": "상징",
+                    "description": "녹색 차량 형태 그림",
+                    "sources": ["carbon"],
+                    "small_detail": True,
+                    "certain": False,
+                    "zoom_note": "확대해 보니 포신 모양은 없음",
+                    "search_hints": ["광주민주화운동", "탱크데이"],
+                    "internal_score": 0.3,
+                }
+            ]
+        }
+    )
     text = build_content(JudgeMeta(upload_id="x"), cands, parse_evidence(evid))[-1]["text"]
     cand_block = json.loads(text.split("<탐지_후보>")[1].split("</탐지_후보>")[0])[0]
     # ③의 관찰 필드는 들어간다
@@ -192,12 +224,18 @@ def test_schema_is_strict():
                 assert set(node["required"]) == set(node["properties"])
             for v in node.values():
                 walk(v)
+
     walk(JUDGE_OUTPUT_SCHEMA)
 
 
 def _resp(blocks, stop_reason="end_turn", model="claude-opus-5-5"):
-    return SimpleNamespace(content=blocks, stop_reason=stop_reason, model=model,
-                           usage=SimpleNamespace(input_tokens=10, output_tokens=5), stop_details=None)
+    return SimpleNamespace(
+        content=blocks,
+        stop_reason=stop_reason,
+        model=model,
+        usage=SimpleNamespace(input_tokens=10, output_tokens=5),
+        stop_details=None,
+    )
 
 
 def test_to_result_joins_split_text_after_fallback():

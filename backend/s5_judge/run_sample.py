@@ -5,6 +5,7 @@
     python -m s5_judge.run_sample tankday --date 2026-07-10   # 같은 문구, 다른 날짜
     python -m s5_judge.run_sample clean --effort low
 """
+
 import argparse
 import json
 import sys
@@ -12,14 +13,12 @@ import time
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(BACKEND))
-
-from dotenv import load_dotenv  # noqa: E402
+from dotenv import load_dotenv
 
 load_dotenv(BACKEND.parent / ".env")
 
-from s5_judge.clients.claude import ClaudeJudgeClient  # noqa: E402
-from s5_judge.judge import JudgeMeta, judge  # noqa: E402
+from s5_judge.clients.claude import ClaudeJudgeClient
+from s5_judge.judge import JudgeMeta, judge
 
 FIXTURES = Path(__file__).parent / "tests" / "fixtures"
 

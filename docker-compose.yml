@@ -1,0 +1,58 @@
+x-backend: &backend
+  build: { context: ./backend, target: api }
+  environment: &env
+    DATABASE_URL: postgresql+psycopg://sos:sos@db:5432/sos
+    DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-5}
+  volumes: [storage:/data/storage]
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment: { POSTGRES_USER: sos, POSTGRES_PASSWORD: sos, POSTGRES_DB: sos }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sos"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    <<: *backend
+    command: sh -c "alembic upgrade head && python -m app.seed"
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    <<: *backend
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"]
+      interval: 3s
+      retries: 20
+
+  worker:
+    <<: *backend
+    build: { context: ./backend, target: worker }
+    environment:
+      <<: *env
+      EMBEDDER: ${EMBEDDER:-bge-m3}
+      OCR_ENABLED: ${OCR_ENABLED:-true}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ZOOM_EFFORT: ${ZOOM_EFFORT:-low}
+      JUDGE_EFFORT: ${JUDGE_EFFORT:-medium}
+      USE_EXAONE: ${USE_EXAONE:-}
+      EXAONE_BASE_URL: ${EXAONE_BASE_URL:-}
+      EXAONE_API_KEY: ${EXAONE_API_KEY:-}
+    volumes: [storage:/data/storage, models:/data/models]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  web:
+    build: ./frontend
+    environment: { API_URL: "http://api:8000" }
+    ports: ["127.0.0.1:${PORT:-3000}:3000"]
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  db:
+  storage:
+  models:
