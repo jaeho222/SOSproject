@@ -81,7 +81,7 @@ flowchart TB
 | FastAPI, SQLAlchemy 2, Alembic | 단계 사이의 형식을 이미 Pydantic으로 정해 두어 API와 화면 타입까지 이어 쓸 수 있음 |
 | PostgreSQL | 작업 큐, 결재 이력, 맥락 DB를 한 트랜잭션과 한 저장소에서 다룸 |
 | pgvector | 사례와 벡터를 같은 DB에 둠. 없는 환경에서는 numpy로 같은 결과를 냄 |
-| Gemini 4 Carbon | 공모전 팀이 고른 탐지 모델. 합성 포스터 실험에서 EXAONE 4.5보다 빠르고 놓친 요소가 없었다는 기록이 코드에 있음 |
+| Gemini 4 Carbon | 공모전 팀이 고른 탐지 모델. 합성 포스터 한 장을 세 번씩 돌려 비교했을 때 EXAONE 4.5가 더 느렸고 추가로 찾은 요소가 없었다는 기록이 코드에 있음 |
 | Claude Opus 5.5 | 공모전 팀이 고른 판결 모델. 구조화 출력으로 근거 id를 받음 |
 | GPT Image 2.6 Flare | 원본을 유지하며 고치는 이미지 편집 |
 | PaddleOCR, PyMuPDF | 한국어 글자 읽기, PDF를 쪽 이미지로 변환 |
