@@ -185,9 +185,12 @@ class Pipeline:
     def _do_judge(self, last_try: bool):
         review = self._review()
         detect, evidence = self._stage("detect").output, self._stage("retrieve").output
+        if detect is None:
+            reason = "⑤ 탐지 결과가 없어 판결 모델을 부르지 않음"
+            verdict = fallback_verdict(JudgeMeta(upload_id=str(review.id)), "none", "none", reason)
+            return verdict.model_dump(mode="json"), "skipped", "탐지 결과가 없어 판결하지 않았어요"
         ocr = (self._stage("ocr").output or {}).get("texts", [])
-        if detect:
-            detect = {**detect, "ocr_texts": dedupe_texts([*ocr, *detect.get("ocr_texts", [])])}
+        detect = {**detect, "ocr_texts": dedupe_texts([*ocr, *detect.get("ocr_texts", [])])}
         meta = JudgeMeta(
             upload_id=str(review.id),
             text=review.copy_text or None,
@@ -197,8 +200,6 @@ class Pipeline:
             image_paths=[p["model_image"] for p in self._document()["pages"]],
         )
         verdict = judge(meta, detect, evidence, strict=True).model_dump(mode="json")
-        if detect is None:  # judge()가 모델을 부르지 않고 '추가 검토 필요'를 돌려준다
-            return verdict, "skipped", "탐지 결과가 없어 판결하지 않았어요"
         return verdict, "done", verdict["overall"]
 
     # ---- 마무리 -----------------------------------------------------------

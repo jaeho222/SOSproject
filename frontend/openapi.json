@@ -1,0 +1,2112 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SOS API",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "get": {
+        "summary": "Get Status",
+        "operationId": "get_status_api_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reviews": {
+      "get": {
+        "summary": "List Reviews",
+        "operationId": "list_reviews_api_reviews_get",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "todo",
+                    "working",
+                    "done"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "View"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Review",
+        "operationId": "create_review_api_reviews_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_review_api_reviews_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reviews/{review_id}": {
+      "get": {
+        "summary": "Get Review",
+        "operationId": "get_review_api_reviews__review_id__get",
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Review Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reviews/{review_id}/pages/{page}": {
+      "get": {
+        "summary": "Get Page",
+        "operationId": "get_page_api_reviews__review_id__pages__page__get",
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Review Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "full",
+                "thumb"
+              ],
+              "type": "string",
+              "default": "full",
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reviews/{review_id}/rerun": {
+      "post": {
+        "summary": "Rerun",
+        "description": "고른 단계부터 다시 분석한다. 앞 단계의 결과는 그대로 쓴다.",
+        "operationId": "rerun_api_reviews__review_id__rerun_post",
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Review Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RerunIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reviews/{review_id}/decision": {
+      "post": {
+        "summary": "Make Decision",
+        "operationId": "make_decision_api_reviews__review_id__decision_post",
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Review Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reviews/{review_id}/regenerations": {
+      "post": {
+        "summary": "Create Regeneration",
+        "operationId": "create_regeneration_api_reviews__review_id__regenerations_post",
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Review Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActorIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegenerationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/regenerations/{regeneration_id}/image": {
+      "get": {
+        "summary": "Get Regeneration Image",
+        "operationId": "get_regeneration_image_api_regenerations__regeneration_id__image_get",
+        "parameters": [
+          {
+            "name": "regeneration_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Regeneration Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/regenerations/{regeneration_id}/review": {
+      "post": {
+        "summary": "Submit Regeneration",
+        "description": "만든 이미지를 다음 판으로 올려 처음부터 다시 검사한다. 모델이 고친 그림에도 새 문제가 있을 수 있다.",
+        "operationId": "submit_regeneration_api_regenerations__regeneration_id__review_post",
+        "parameters": [
+          {
+            "name": "regeneration_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Regeneration Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActorIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendar": {
+      "get": {
+        "summary": "Get Calendar",
+        "operationId": "get_calendar_api_calendar_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarDay"
+                  },
+                  "type": "array",
+                  "title": "Response Get Calendar Api Calendar Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/context": {
+      "get": {
+        "summary": "Get Context",
+        "operationId": "get_context_api_context_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/context/check": {
+      "post": {
+        "summary": "Check Text",
+        "description": "모델을 부르지 않고 문구와 날짜만 표현 사전, 관련 사례, 기념일과 맞춰 본다.",
+        "operationId": "check_text_api_context_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Evidence"
+                  },
+                  "type": "array",
+                  "title": "Response Check Text Api Context Check Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops": {
+      "get": {
+        "summary": "Get Ops",
+        "operationId": "get_ops_api_ops_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActorIn": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Actor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor"
+        ],
+        "title": "ActorIn"
+      },
+      "Body_create_review_api_reviews_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "requester": {
+            "type": "string",
+            "title": "Requester"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Text",
+            "default": ""
+          },
+          "post_date": {
+            "type": "string",
+            "title": "Post Date",
+            "default": ""
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel",
+            "default": ""
+          },
+          "target_country": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}$",
+            "title": "Target Country",
+            "default": "KR"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "title",
+          "requester"
+        ],
+        "title": "Body_create_review_api_reviews_post"
+      },
+      "CalendarDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/NearbyReview"
+            },
+            "type": "array",
+            "title": "Reviews"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "name",
+          "description",
+          "source",
+          "reviews"
+        ],
+        "title": "CalendarDay"
+      },
+      "CalendarEntry": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "name",
+          "description",
+          "source"
+        ],
+        "title": "CalendarEntry"
+      },
+      "CaseCard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "issuer": {
+            "type": "string",
+            "title": "Issuer"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "element": {
+            "type": "string",
+            "title": "Element"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Checked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "issuer",
+          "categories",
+          "element",
+          "description",
+          "result",
+          "date",
+          "source",
+          "source_checked"
+        ],
+        "title": "CaseCard"
+      },
+      "CheckIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Text",
+            "default": ""
+          },
+          "post_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Date"
+          },
+          "target_country": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}$",
+            "title": "Target Country",
+            "default": "KR"
+          }
+        },
+        "type": "object",
+        "title": "CheckIn"
+      },
+      "ContextSummary": {
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CaseCard"
+            },
+            "type": "array",
+            "title": "Cases"
+          },
+          "lexicon": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Lexicon"
+          },
+          "lexicon_total": {
+            "type": "integer",
+            "title": "Lexicon Total"
+          },
+          "calendar": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarEntry"
+            },
+            "type": "array",
+            "title": "Calendar"
+          },
+          "examples": {
+            "type": "integer",
+            "title": "Examples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cases",
+          "lexicon",
+          "lexicon_total",
+          "calendar",
+          "examples"
+        ],
+        "title": "ContextSummary"
+      },
+      "DecisionIn": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "revision_requested"
+            ],
+            "title": "Action"
+          },
+          "reviewer": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Reviewer"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Comment",
+            "default": ""
+          },
+          "analysis_no": {
+            "type": "integer",
+            "title": "Analysis No",
+            "description": "결재자가 화면에서 본 분석 번호. 그 사이 바뀌었으면 409"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "reviewer",
+          "analysis_no"
+        ],
+        "title": "DecisionIn"
+      },
+      "EventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "analyzed",
+              "analysis_failed",
+              "rerun_requested",
+              "regenerated",
+              "resubmitted",
+              "approved",
+              "rejected",
+              "revision_requested"
+            ],
+            "title": "Action"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "actor",
+          "comment",
+          "created_at"
+        ],
+        "title": "EventOut"
+      },
+      "Evidence": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lexicon",
+              "case",
+              "calendar",
+              "example"
+            ],
+            "title": "Kind"
+          },
+          "category": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Category"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "matched": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched"
+          },
+          "ambiguous": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ambiguous"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": ""
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "matched_from": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched From"
+          },
+          "cited": {
+            "type": "boolean",
+            "title": "Cited",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "category",
+          "text",
+          "score",
+          "matched_from"
+        ],
+        "title": "Evidence"
+      },
+      "Finding": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "위험 후보",
+              "추가 검토 필요"
+            ],
+            "title": "Status",
+            "description": "인용한 근거 ID가 모두 검증되면 '위험 후보', 아니면 '추가 검토 필요'"
+          },
+          "risk_level": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Risk Level"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem",
+            "description": "무엇이 왜 문제인지 한 줄 (결재자용)"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "description": "검색 결과에서 확인된 근거와 출처"
+          },
+          "candidate_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Candidate Ids"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/Location"
+            },
+            "type": "array",
+            "title": "Locations",
+            "description": "결재 화면 표시 위치 (페이지 포함)"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion",
+            "description": "대체 문구나 수정 방향"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "코드 검증이 남긴 메모 (근거 누락, 채널 가중 등)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "risk_level",
+          "confidence",
+          "title",
+          "problem",
+          "explanation",
+          "evidence",
+          "candidate_ids",
+          "locations",
+          "suggestion",
+          "notes"
+        ],
+        "title": "Finding"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Location": {
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "title": "Candidate Id"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 0
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox",
+            "description": "③ 탐지와 같은 형식: [위, 왼, 아래, 오른], 0~1000"
+          }
+        },
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "page",
+          "bbox"
+        ],
+        "title": "Location",
+        "description": "결재 화면에 표시할 위치. 후보마다 하나씩, bbox가 없어도 페이지는 남긴다."
+      },
+      "NearbyReview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "post_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Post Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "post_date"
+        ],
+        "title": "NearbyReview"
+      },
+      "OpsStage": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "failures": {
+            "type": "integer",
+            "title": "Failures"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "p50_ms": {
+            "type": "integer",
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "type": "integer",
+            "title": "P95 Ms"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "model",
+          "calls",
+          "failures",
+          "input_tokens",
+          "output_tokens",
+          "p50_ms",
+          "p95_ms",
+          "cost_usd"
+        ],
+        "title": "OpsStage"
+      },
+      "OpsSummary": {
+        "properties": {
+          "spent_today_usd": {
+            "type": "number",
+            "title": "Spent Today Usd"
+          },
+          "daily_budget_usd": {
+            "type": "number",
+            "title": "Daily Budget Usd"
+          },
+          "jobs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Jobs"
+          },
+          "incomplete_stages": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Incomplete Stages"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/OpsStage"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ServerStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spent_today_usd",
+          "daily_budget_usd",
+          "jobs",
+          "incomplete_stages",
+          "stages",
+          "status"
+        ],
+        "title": "OpsSummary"
+      },
+      "PageOut": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "width",
+          "height"
+        ],
+        "title": "PageOut"
+      },
+      "RegenerationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "requested_by": {
+            "type": "string",
+            "title": "Requested By"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "requested_by",
+          "error",
+          "created_at"
+        ],
+        "title": "RegenerationOut"
+      },
+      "RerunIn": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "preprocess",
+              "ocr",
+              "detect",
+              "retrieve",
+              "judge"
+            ],
+            "title": "Stage"
+          },
+          "actor": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Actor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "actor"
+        ],
+        "title": "RerunIn"
+      },
+      "ReviewCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "no": {
+            "type": "integer",
+            "title": "No"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "analyzing",
+              "pending",
+              "approved",
+              "rejected",
+              "revision_requested",
+              "failed"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "no",
+          "status"
+        ],
+        "title": "ReviewCreated"
+      },
+      "ReviewDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "no": {
+            "type": "integer",
+            "title": "No"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "requester": {
+            "type": "string",
+            "title": "Requester"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "post_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Date"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "is_sample": {
+            "type": "boolean",
+            "title": "Is Sample"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "analyzing",
+              "pending",
+              "approved",
+              "rejected",
+              "revision_requested",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "위험 후보",
+                  "추가 검토 필요",
+                  "특이 위험 미발견"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "running_stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "preprocess",
+                  "ocr",
+                  "detect",
+                  "retrieve",
+                  "judge"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Stage"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "copy_text": {
+            "type": "string",
+            "title": "Copy Text"
+          },
+          "target_country": {
+            "type": "string",
+            "title": "Target Country"
+          },
+          "analysis_no": {
+            "type": "integer",
+            "title": "Analysis No"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "refused": {
+            "type": "boolean",
+            "title": "Refused"
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "page_images": {
+            "items": {
+              "$ref": "#/components/schemas/PageOut"
+            },
+            "type": "array",
+            "title": "Page Images"
+          },
+          "ocr_texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ocr Texts"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/StageOut"
+            },
+            "type": "array",
+            "title": "Stages"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionOut"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "regenerations": {
+            "items": {
+              "$ref": "#/components/schemas/RegenerationOut"
+            },
+            "type": "array",
+            "title": "Regenerations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "no",
+          "title",
+          "requester",
+          "file_name",
+          "post_date",
+          "channel",
+          "revision",
+          "is_sample",
+          "status",
+          "overall",
+          "findings",
+          "pages",
+          "running_stage",
+          "created_at",
+          "updated_at",
+          "copy_text",
+          "target_country",
+          "analysis_no",
+          "summary",
+          "notes",
+          "refused",
+          "judge_model",
+          "page_images",
+          "ocr_texts",
+          "evidence",
+          "stages",
+          "events",
+          "versions",
+          "regenerations"
+        ],
+        "title": "ReviewDetail"
+      },
+      "ReviewList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "counts"
+        ],
+        "title": "ReviewList"
+      },
+      "ReviewRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "no": {
+            "type": "integer",
+            "title": "No"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "requester": {
+            "type": "string",
+            "title": "Requester"
+          },
+          "file_name": {
+            "type": "string",
+            "title": "File Name"
+          },
+          "post_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Date"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "is_sample": {
+            "type": "boolean",
+            "title": "Is Sample"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "analyzing",
+              "pending",
+              "approved",
+              "rejected",
+              "revision_requested",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "위험 후보",
+                  "추가 검토 필요",
+                  "특이 위험 미발견"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "running_stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "preprocess",
+                  "ocr",
+                  "detect",
+                  "retrieve",
+                  "judge"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Stage"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "no",
+          "title",
+          "requester",
+          "file_name",
+          "post_date",
+          "channel",
+          "revision",
+          "is_sample",
+          "status",
+          "overall",
+          "findings",
+          "pages",
+          "running_stage",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ReviewRow"
+      },
+      "ServerStatus": {
+        "properties": {
+          "worker": {
+            "type": "boolean",
+            "title": "Worker"
+          },
+          "detect": {
+            "type": "boolean",
+            "title": "Detect"
+          },
+          "judge": {
+            "type": "boolean",
+            "title": "Judge"
+          },
+          "regenerate": {
+            "type": "boolean",
+            "title": "Regenerate"
+          },
+          "ocr": {
+            "type": "boolean",
+            "title": "Ocr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "worker",
+          "detect",
+          "judge",
+          "regenerate",
+          "ocr"
+        ],
+        "title": "ServerStatus",
+        "description": "워커가 켜져 있는지, 어떤 단계를 실제로 돌릴 수 있는지"
+      },
+      "SourceRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "source"
+        ],
+        "title": "SourceRef"
+      },
+      "StageOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "preprocess",
+              "ocr",
+              "detect",
+              "retrieve",
+              "judge"
+            ],
+            "title": "Key"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "waiting",
+              "done",
+              "degraded",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "live",
+              "recorded",
+              "example"
+            ],
+            "title": "Source"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "status",
+          "source",
+          "attempts",
+          "detail",
+          "error",
+          "seconds"
+        ],
+        "title": "StageOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VersionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "no": {
+            "type": "integer",
+            "title": "No"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "analyzing",
+              "pending",
+              "approved",
+              "rejected",
+              "revision_requested",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "위험 후보",
+                  "추가 검토 필요",
+                  "특이 위험 미발견"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "no",
+          "revision",
+          "status",
+          "overall"
+        ],
+        "title": "VersionOut"
+      }
+    }
+  }
+}

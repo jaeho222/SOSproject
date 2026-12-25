@@ -252,7 +252,7 @@ def detect_page(
             log(f"  전체 점검: 후보 {len(gen_res.get('candidates', []))}개 ({gen_meta['elapsed']}s)")
             groups.append(_to_candidates(gen_res, page.page, Source.carbon))
         except Exception as e:  # 한 경로가 죽어도 다른 경로 결과는 살린다
-            errors.append(f"전체 점검({e})")
+            errors.append(str(e))
             retryable |= getattr(e, "retryable", False)
             trace.append({"step": "general", "error": str(e)})
             log(f"  전체 점검 실패: {e}")
@@ -264,13 +264,14 @@ def detect_page(
                 log(f"  한국 특화({src.value}): 후보 {len(kor_res.get('candidates', []))}개 ({kor_meta['elapsed']}s)")
                 groups.append(_to_candidates(kor_res, page.page, src))
             except Exception as e:
-                errors.append(f"한국 맥락 점검({e})")
+                errors.append(str(e))
                 retryable |= getattr(e, "retryable", False)
                 trace.append({"step": "korea", "error": str(e)})
                 log(f"  한국 특화 실패: {e}")
     if not groups:
         # 이 쪽을 아무도 못 봤는데 후보 0개로 넘기면 ⑤가 '특이 위험 미발견'으로 끝낼 수 있다 → 실패로 올린다
-        raise DetectError(f"{page.page + 1}쪽 탐지 실패: " + " / ".join(errors), retryable=retryable)
+        reason = errors[0] if len(set(errors)) == 1 else " / ".join(errors)
+        raise DetectError(f"{page.page + 1}쪽을 보지 못함. {reason}", retryable=retryable)
     base = gen_res or kor_res  # scene·texts 는 전체 점검 것을 쓰고, 없으면 한국 특화 것
 
     merged = merge(groups)

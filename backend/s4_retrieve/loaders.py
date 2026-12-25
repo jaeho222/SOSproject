@@ -185,6 +185,7 @@ def parse_case(records, source):
                     "기념일": str(
                         _first(r, ["기념일", "anniversary", "기념일/기간"], "")
                     ),  # 게시일 매칭용 (예: 05-18, 08-13~08-16)
+                    "출처확인": r.get("출처확인"),  # 2.0에서 원문을 열어 맞춰 본 날
                     "국가": [str(c).upper() for c in _as_list(_first(r, ["국가", "country", "countries"], []))],
                 },
             )

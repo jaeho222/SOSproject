@@ -5,20 +5,25 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 RiskLevel = Literal["high", "medium", "low"]
 FindingStatus = Literal["위험 후보", "추가 검토 필요"]
 Overall = Literal["위험 후보", "추가 검토 필요", "특이 위험 미발견"]
 
 
-class SourceRef(BaseModel):
+class _Out(BaseModel):
+    # 화면 타입을 만들 때 기본값이 있는 필드도 늘 들어 있다고 적는다
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+class SourceRef(_Out):
     id: str
     title: str
     source: str | None = None
 
 
-class Location(BaseModel):
+class Location(_Out):
     """결재 화면에 표시할 위치. 후보마다 하나씩, bbox가 없어도 페이지는 남긴다."""
 
     candidate_id: str
@@ -26,7 +31,7 @@ class Location(BaseModel):
     bbox: list[float] | None = Field(default=None, description="③ 탐지와 같은 형식: [위, 왼, 아래, 오른], 0~1000")
 
 
-class Finding(BaseModel):
+class Finding(_Out):
     id: str
     status: FindingStatus = Field(description="인용한 근거 ID가 모두 검증되면 '위험 후보', 아니면 '추가 검토 필요'")
     risk_level: RiskLevel

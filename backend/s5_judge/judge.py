@@ -161,7 +161,7 @@ def fallback_verdict(
     return Verdict(
         upload_id=meta.upload_id,
         overall="추가 검토 필요",
-        approver_summary="자동 판결을 완료하지 못했습니다. 담당자가 직접 검토해 주세요.",
+        approver_summary="자동 판결을 마치지 못했어요. 직접 확인해 주세요.",
         findings=[],
         model=model,
         effort=effort,

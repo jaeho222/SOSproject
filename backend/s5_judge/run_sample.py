@@ -12,10 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[1]
 from dotenv import load_dotenv
-
-load_dotenv(BACKEND.parent / ".env")
 
 from s5_judge.clients.claude import ClaudeJudgeClient
 from s5_judge.judge import JudgeMeta, judge
@@ -24,6 +21,7 @@ FIXTURES = Path(__file__).parent / "tests" / "fixtures"
 
 
 def main():
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("fixture")
     ap.add_argument("--date", help="게시 예정일 바꿔 보기 (YYYY-MM-DD)")
