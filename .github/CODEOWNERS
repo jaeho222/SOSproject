@@ -1,8 +1,0 @@
-# 공모전 때 단계별 담당. 이 폴더를 건드리는 PR에 리뷰어로 지정된다.
-/backend/shared/schemas/        @softwareDefine @hoon060907 @psy020220 @jaeho222 @janggeonhui-glitch
-/backend/s1_input/              @hoon060907
-/backend/s2_preprocess/         @psy020220
-/backend/s3_detect/             @softwareDefine
-/backend/s4_retrieve/           @jaeho222
-/backend/s5_judge/              @janggeonhui-glitch
-/backend/s6_approval/           @psy020220
