@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { EASY_TO_FIX, HARD_TO_REVERT } from "../lib/channels.ts";
 import { dayText, timeText, today, untilText } from "../lib/date.ts";
-import { countText, matchedFrom } from "../lib/labels.ts";
+import { matchedFrom, verdictCounts } from "../lib/labels.ts";
 
 test("채널 목록이 백엔드와 같다", () => {
   const python = readFileSync(new URL("../../backend/s5_judge/verify.py", import.meta.url), "utf-8");
@@ -18,8 +18,8 @@ test("근거가 걸린 곳을 사람 말로 한 번씩만 적는다", () => {
 
 test("근거 있는 위험과 확인이 필요한 것을 따로 센다", () => {
   const f = (status: string) => ({ status }) as never;
-  assert.equal(countText([f("위험 후보"), f("추가 검토 필요"), f("위험 후보")]), "위험 2건, 확인 필요 1건");
-  assert.equal(countText([]), "");
+  assert.deepEqual(verdictCounts([f("위험 후보"), f("추가 검토 필요"), f("위험 후보")]), [["위험 후보", 2], ["추가 검토 필요", 1]]);
+  assert.deepEqual(verdictCounts([]), []);
 });
 
 test("날짜는 한국 시각으로 센다", () => {

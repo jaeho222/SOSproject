@@ -1,12 +1,12 @@
 import type { Evidence, Finding, Review, Row, Stage } from "./api.ts";
 
 export const STATUS: Record<Row["status"], string> = {
-  analyzing: "검수 중",
+  analyzing: "분석 중",
   pending: "결재 대기",
-  approved: "승인",
+  approved: "승인 완료",
   rejected: "반려",
   revision_requested: "수정 요청",
-  failed: "검수 실패",
+  failed: "분석 실패",
 };
 
 export const RISK: Record<Finding["risk_level"], string> = { high: "높음", medium: "보통", low: "낮음" };
@@ -16,13 +16,13 @@ export const STAGE: Record<Stage["key"], string> = {
   ocr: "글자 읽기",
   detect: "요소 탐지",
   retrieve: "맥락 검색",
-  judge: "판결과 근거 확인",
+  judge: "판결 · 근거 확인",
 };
 
 export const STAGE_STATUS: Record<Stage["status"], string> = {
-  pending: "기다리는 중",
-  running: "하는 중",
-  waiting: "실패해서 곧 다시 시도",
+  pending: "대기",
+  running: "진행 중",
+  waiting: "실패, 곧 다시 시도",
   done: "완료",
   degraded: "일부만 완료",
   failed: "실패",
@@ -30,15 +30,15 @@ export const STAGE_STATUS: Record<Stage["status"], string> = {
 };
 
 export const EVENT: Record<Review["events"][number]["action"], string> = {
-  submitted: "문서를 올렸어요",
-  resubmitted: "고친 문서를 올렸어요",
-  analyzed: "검수를 마쳤어요",
-  analysis_failed: "파일을 읽지 못했어요",
-  rerun_requested: "다시 검수를 맡겼어요",
-  regenerated: "수정안 이미지를 만들었어요",
-  approved: "승인했어요",
-  rejected: "반려했어요",
-  revision_requested: "수정을 요청했어요",
+  submitted: "문서를 올렸습니다",
+  resubmitted: "고친 문서를 올렸습니다",
+  analyzed: "분석을 마쳤습니다",
+  analysis_failed: "파일을 읽지 못했습니다",
+  rerun_requested: "다시 분석을 맡겼습니다",
+  regenerated: "수정안 이미지를 만들었습니다",
+  approved: "승인했습니다",
+  rejected: "반려했습니다",
+  revision_requested: "수정을 요청했습니다",
 };
 
 export const KIND: Record<Evidence["kind"], string> = {
@@ -70,9 +70,14 @@ export function matchedFrom(refs: string[]): string {
 
 export const verified = (f: Finding) => f.status === "위험 후보";
 
-/** "위험 2건, 확인 필요 1건" */
-export function countText(findings: Finding[]): string {
+/** 판정 문구 → 색. 세 가지 판결의 뜻은 /guide */
+export function verdictKey(status: string | null): "risk" | "review" | "clear" {
+  if (status === "위험 후보") return "risk";
+  return status === "추가 검토 필요" ? "review" : "clear";
+}
+
+/** 판정별 개수. [["위험 후보", 2], ["추가 검토 필요", 1]] */
+export function verdictCounts(findings: Finding[]): [string, number][] {
   const risk = findings.filter(verified).length;
-  const check = findings.length - risk;
-  return [risk && `위험 ${risk}건`, check && `확인 필요 ${check}건`].filter(Boolean).join(", ");
+  return ([["위험 후보", risk], ["추가 검토 필요", findings.length - risk]] as [string, number][]).filter(([, n]) => n > 0);
 }

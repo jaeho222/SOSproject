@@ -9,9 +9,9 @@ async function proxy(req: NextRequest) {
     // 다른 사이트의 폼이 결재나 업로드를 대신 보내지 못하게 한다
     const origin = req.headers.get("origin");
     const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-    if (origin && new URL(origin).host !== host) return Response.json({ detail: "허용되지 않은 요청이에요." }, { status: 403 });
+    if (origin && new URL(origin).host !== host) return Response.json({ detail: "허용되지 않은 요청입니다." }, { status: 403 });
     if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) {
-      return Response.json({ detail: "파일은 25MB까지 올릴 수 있어요." }, { status: 413 });
+      return Response.json({ detail: "파일은 25MB 이하로 업로드해 주세요." }, { status: 413 });
     }
   }
   const base = process.env.API_URL ?? "http://localhost:8000";
@@ -28,7 +28,7 @@ async function proxy(req: NextRequest) {
     if (cache) headers.set("cache-control", cache);
     return new Response(res.body, { status: res.status, headers });
   } catch {
-    return Response.json({ detail: "검수 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요." }, { status: 502 });
+    return Response.json({ detail: "검사 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." }, { status: 502 });
   }
 }
 

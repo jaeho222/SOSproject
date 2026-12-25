@@ -1,0 +1,377 @@
+/* 결재 화면. 공모전 버전의 approval/approval.css를 옮겼다. 2.0에서 더한 화면의 규칙은 pages.css에 있다.
+   달라진 것: 흰 글자를 얹는 빨강을 진하게(--red-fill), 주황·초록 번호의 글자를 검게 해 대비 4.5:1을 맞췄다.
+   업로드 화면(home.css 의 .single-page)과 같은 모양
+   검정 배경 + 가운데 붉은 빛 · 유리 질감 패널 · 애플 다크 모드 색 */
+.approval-page {
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --apple-red: #ff453a;        /* systemRed (다크) */
+  --red-fill: #dc2a20;         /* 흰 글자를 얹는 빨강 */
+  --apple-orange: #ff9f0a;     /* systemOrange (다크) */
+  --apple-green: #30d158;      /* systemGreen (다크) */
+  --apple-indigo: #5e5ce6;     /* systemIndigo (다크) */
+  --apple-text: #f5f5f7;
+  --apple-muted: #86868b;
+  --glass: rgba(28, 28, 30, .72);
+  --hair: rgba(255, 255, 255, .1);
+  min-height: 100vh;
+  padding: 32px 24px 100px;
+  color: var(--apple-text);
+  background:
+    radial-gradient(60% 40% at 50% 0%, rgba(255, 69, 58, .18) 0%, rgba(255, 69, 58, 0) 70%),
+    #000;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  letter-spacing: -.01em;
+}
+
+/* 불러오는 중 · 오류 (ApprovalContainer 가 같은 .approval-page 를 쓴다) */
+.approval-page:not(:has(.approval-container)) {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--apple-muted); font-size: 17px;
+}
+
+.approval-logo { display: block; width: fit-content; margin: 0 auto 40px; line-height: 0; animation: approval-in .7s var(--ease); }
+/* 불러오는 중 문구도 앞 화면이 사라진 자리에서 부드럽게 떠오르게 */
+.approval-page:not(:has(.approval-container)) { animation: approval-in .7s var(--ease); }
+.approval-logo img { height: 56px; width: auto; filter: drop-shadow(0 6px 24px rgba(255, 69, 58, .25)); transition: transform .5s var(--ease); }
+.approval-logo:hover img { transform: scale(1.04); }
+
+.approval-container {
+  max-width: 880px;
+  margin: 0 auto;
+  animation: approval-in .7s var(--ease);
+}
+@keyframes approval-in { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
+
+.approval-heading,
+.approval-result-heading,
+.approval-finding-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.approval-heading { margin-bottom: 28px; }
+.approval-heading h1 {
+  margin: 8px 0;
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+.approval-heading p { margin: 0; color: var(--apple-muted); font-size: 16px; }
+
+.approval-eyebrow {
+  margin: 0;
+  color: var(--apple-muted) !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 유리 패널 */
+.approval-panel {
+  margin-bottom: 16px;
+  padding: 28px 30px;
+  border: 1px solid var(--hair);
+  border-radius: 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 24px 60px rgba(0, 0, 0, .45);
+}
+
+/* 알약 모양 표시 (결재 상태 · 위험도 · 판정) */
+.approval-status,
+.approval-risk,
+.approval-finding-status {
+  display: inline-block;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.approval-status.pending { background: rgba(255, 159, 10, .16); color: var(--apple-orange); }
+.approval-status.approved { background: rgba(48, 209, 88, .16); color: var(--apple-green); }
+.approval-status.rejected { background: rgba(255, 69, 58, .16); color: var(--apple-red); }
+.approval-status.revision_requested { background: rgba(94, 92, 230, .2); color: #a5a4ff; }
+
+.approval-result-heading h2 {
+  margin: 10px 0 8px;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+}
+.approval-result-heading span,
+.approval-meta { color: var(--apple-muted); font-size: 13px; }
+.approval-summary { margin: 4px 0 14px; color: rgba(245, 245, 247, .88); font-size: 17px; line-height: 1.7; }
+.approval-meta { margin: 0; }
+
+.approval-warning {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 159, 10, .14);
+  color: var(--apple-orange);
+}
+
+.approval-findings > h2 {
+  margin: 32px 0 14px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.approval-finding h3 {
+  margin: 12px 0 0;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+}
+.approval-finding-status { padding: 5px 11px; font-size: 12px; background: rgba(255, 69, 58, .16); color: var(--apple-red); }
+.approval-risk.risk-high { background: rgba(255, 69, 58, .16); color: var(--apple-red); }
+.approval-risk.risk-medium { background: rgba(255, 159, 10, .16); color: var(--apple-orange); }
+.approval-risk.risk-low { background: rgba(48, 209, 88, .16); color: var(--apple-green); }
+
+.approval-detail { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.approval-detail strong,
+.approval-suggestion strong { color: var(--apple-muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.approval-detail p,
+.approval-suggestion p { margin: 8px 0; color: rgba(245, 245, 247, .86); font-size: 15px; line-height: 1.75; }
+
+/* 수정 제안: 색 띠·붉은 배경 없이 다른 항목과 같은 줄글. 글자만 조금 더 또렷하게 */
+.approval-suggestion { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .06); }
+.approval-suggestion p { color: var(--apple-text); }
+
+/* 최종 결재 (화면 아래 고정 바) */
+.approval-dock textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .05);
+  color: var(--apple-text);
+  font: inherit;
+  font-size: 15px;
+  resize: none;
+  transition: border-color .3s var(--ease), box-shadow .3s var(--ease);
+}
+.approval-dock textarea::placeholder { color: #98989d; opacity: 1; }
+.approval-dock textarea:focus { outline: none; border-color: rgba(255, 69, 58, .5); box-shadow: 0 0 0 4px rgba(255, 69, 58, .12); }
+
+.approval-actions { display: flex; gap: 10px; }
+.approval-button {
+  flex: 1;
+  min-height: 50px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--apple-text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .4s var(--ease), background .3s var(--ease), border-color .3s var(--ease);
+}
+.approval-button:hover:not(:disabled) { transform: scale(1.02); background: rgba(255, 255, 255, .1); }
+.approval-button:active:not(:disabled) { transform: scale(.98); }
+.approval-button.approve { border-color: transparent; background: var(--red-fill); color: #fff; }
+.approval-button.approve:hover:not(:disabled) { background: #c9241b; }
+.approval-button.reject { border-color: rgba(255, 69, 58, .5); color: var(--apple-red); }
+.approval-button:disabled { opacity: .4; cursor: not-allowed; }
+
+.approval-message { margin: 16px 0 0; color: var(--apple-muted); font-size: 14px; text-align: center; }
+
+@media (max-width: 600px) {
+  .approval-page { padding: 24px 16px 60px; }
+  .approval-heading,
+  .approval-finding-top { align-items: flex-start; flex-direction: column; }
+  .approval-panel { padding: 20px; border-radius: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .approval-container, .approval-logo, .approval-page { animation: none !important; }
+  .approval-button, .approval-logo img { transition: none; }
+}
+
+/* 검사한 이미지 + 지적 위치 박스 (UploadPreview.jsx) */
+.approval-preview { display: grid; gap: 16px; }
+.approval-preview .approval-meta { text-align: center; }
+.preview-pages { display: grid; gap: 20px; justify-items: center; }
+.preview-page { width: 100%; margin: 0; display: grid; gap: 8px; justify-items: center; }   /* 폭을 잡아 줘야 작은 이미지도 화면 높이에 맞춰 커진다 */
+.preview-page figcaption { color: var(--apple-muted); font-size: 13px; }
+/* overflow 를 자르지 않아야 모서리에 붙은 번호가 안 잘린다 (둥근 모서리는 이미지에만) */
+.preview-frame { position: relative; max-width: 100%; border-radius: 14px; background: rgba(255, 255, 255, .04); box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+.preview-frame img { display: block; width: 100%; height: 100%; object-fit: fill; border-radius: 14px; }
+.preview-skeleton { height: 320px; border-radius: 14px; background: linear-gradient(100deg, rgba(255,255,255,.04) 30%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.04) 70%) 0 0 / 200% 100%; animation: preview-shimmer 1.4s linear infinite; }
+@keyframes preview-shimmer { to { background-position: -200% 0; } }
+.preview-missing { margin: 0; padding: 24px; color: var(--apple-muted); text-align: center; }
+
+.preview-box {
+  --c: var(--apple-red);
+  position: absolute; padding: 0; border: 2px solid var(--c); border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent);
+  cursor: pointer; transition: opacity .3s var(--ease), transform .3s var(--ease), background .3s var(--ease);
+  animation: box-in .6s var(--ease) both;
+}
+.preview-box.risk-medium { --c: var(--apple-orange); --fill: var(--c); --on: #000; }
+.preview-box.risk-low { --c: var(--apple-green); --fill: var(--c); --on: #000; }
+.preview-box.is-dim { opacity: .25; }
+.preview-box.is-active, .preview-box:hover { background: color-mix(in srgb, var(--c) 24%, transparent); z-index: 2; }
+.preview-box-num {
+  position: absolute; top: -11px; left: -11px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px;
+  background: var(--fill, var(--red-fill)); color: var(--on, #fff); font-size: 12px; font-weight: 700; line-height: 22px; text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+@keyframes box-in { from { opacity: 0; transform: scale(1.15); } }
+
+/* 세부 항목 번호 (박스 번호와 같은 색) · 강조 */
+.approval-finding-num {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 10px; border-radius: 999px;
+  background: var(--red-fill); color: #fff; font-size: 14px; font-weight: 700; vertical-align: 2px;
+}
+.approval-finding-num.risk-medium { background: var(--apple-orange); color: #000; }
+.approval-finding-num.risk-low { background: var(--apple-green); color: #000; }
+.approval-finding { transition: border-color .3s var(--ease), box-shadow .3s var(--ease); }
+.approval-finding.is-active { border-color: rgba(255, 69, 58, .45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 4px rgba(255, 69, 58, .08), 0 24px 60px rgba(0, 0, 0, .45); }
+@media (prefers-reduced-motion: reduce) { .preview-box, .preview-skeleton { animation: none; } }
+
+/* 처음 화면으로 (왼쪽 위 고정) */
+.approval-home {
+  position: fixed; top: 20px; left: 20px; z-index: 10;
+  display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px 9px 12px;
+  border: 1px solid var(--hair); border-radius: 999px;
+  background: rgba(28, 28, 30, .6); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  color: var(--apple-text); font-size: 14px; font-weight: 600; text-decoration: none;
+  transition: background .3s var(--ease), transform .4s var(--ease);
+}
+.approval-home:hover { background: rgba(58, 58, 60, .7); transform: translateX(-2px); }
+.approval-home svg { width: 16px; height: 16px; }
+.approval-next { display: block; width: fit-content; margin: 14px auto 0; color: var(--apple-text); font-size: 14px; font-weight: 600; }
+
+@media (max-width: 600px) {
+  .approval-home { top: 12px; left: 12px; }
+}
+
+/* ── 2단 배치 + 아래 고정 결재 바 ───────────────────────────── */
+.approval-page.has-dock { --dock-h: 82px; padding-bottom: calc(var(--dock-h) + 48px); }
+.approval-container.is-wide { max-width: 1240px; }
+.approval-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+.approval-side { position: sticky; top: 20px; }
+.approval-side .approval-panel {
+  margin-bottom: 0; padding: 22px;
+  max-height: calc(100vh - var(--dock-h) - 40px); overflow-y: auto; overscroll-behavior: contain;
+  /* 이미지 높이: 화면 높이에서 결재 바·여백을 뺀 만큼 */
+  --preview-h: min(calc(100vh - var(--dock-h) - 250px), 900px);   /* 제목과 게시 정보 두 줄만큼 뺀다 */
+}
+.approval-main > .approval-panel:first-child { margin-top: 0; }
+
+/* 판결 요약 */
+.approval-overall { margin: 8px 0 10px; font-size: 32px; font-weight: 700; letter-spacing: -.03em; }
+.approval-counts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.approval-count { padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.approval-count.is-risk, .approval-finding-status.is-risk { background: rgba(255, 69, 58, .16); color: var(--apple-red); }
+.approval-count.is-review, .approval-finding-status.is-review { background: rgba(255, 159, 10, .16); color: var(--apple-orange); }
+.approval-count.is-clear, .approval-finding-status.is-clear { background: rgba(48, 209, 88, .16); color: var(--apple-green); }
+
+/* 항목 카드 접기 · 펼치기 */
+.approval-more {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 8px 0;
+  border: 0; background: none; color: var(--apple-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: color .3s var(--ease);
+}
+.approval-more:hover { color: var(--apple-text); }
+.approval-more svg { width: 14px; height: 14px; transition: transform .35s var(--ease); }
+.approval-more.is-open svg { transform: rotate(180deg); }
+.approval-more-body { animation: more-in .45s var(--ease); }
+.approval-more-body > .approval-meta { margin-top: 16px; }
+@keyframes more-in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* 아래 고정 결재 바 */
+.approval-dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  padding: 14px 24px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hair);
+  background: rgba(12, 12, 14, .78);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  animation: dock-in .7s var(--ease) both;
+}
+@keyframes dock-in { from { transform: translateY(100%); } }
+.approval-dock-inner { display: flex; align-items: center; gap: 12px; max-width: 1240px; margin: 0 auto; }
+.approval-dock textarea { flex: 1; min-height: 52px; max-height: 120px; field-sizing: content; }
+.approval-dock .approval-actions { flex: none; }
+.approval-dock .approval-button { flex: none; min-width: 112px; min-height: 52px; padding: 0 22px; }
+.approval-dock .approval-message { margin: 8px auto 0; max-width: 1240px; }
+.approval-dock-done { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0; min-height: 52px; }
+.approval-dock-note { flex: 1; min-width: 0; overflow: hidden; color: var(--apple-muted); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.approval-dock-done .approval-next { margin: 0; }
+.approval-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  .approval-layout { grid-template-columns: minmax(0, 1fr); }
+  .approval-side { position: static; }
+  .approval-side .approval-panel { max-height: none; overflow: visible; --preview-h: min(68vh, 620px); }
+}
+@media (max-width: 600px) {
+  .approval-page.has-dock { --dock-h: 132px; }
+  .approval-dock { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .approval-dock-inner { flex-direction: column; align-items: stretch; gap: 8px; }
+  .approval-dock textarea { min-height: 44px; }
+  .approval-dock .approval-button { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; font-size: 15px; }
+  .approval-dock-done { flex-wrap: wrap; }
+  .approval-overall { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { .approval-dock, .approval-more-body { animation: none; } }
+
+/* ⑦ 수정안 (RegeneratePanel.jsx) */
+.regen { margin-top: 32px; }
+.regen h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.regen-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.regen-intro .approval-meta { margin-top: 6px; }
+.regen-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.regen-picker { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .06); }
+.regen-picker button {
+  min-width: 30px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: none;
+  color: var(--apple-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background .3s var(--ease), color .3s var(--ease);
+}
+.regen-picker button.is-on { background: rgba(255, 255, 255, .16); color: var(--apple-text); }
+.regen-picker button:disabled { cursor: progress; }
+.regen-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 20px; }
+.regen-compare figure { position: relative; margin: 0; }
+.regen-compare img, .regen-skeleton { display: block; width: 100%; border-radius: 14px; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+.regen-compare img { animation: approval-in .6s var(--ease); }
+.regen-skeleton {
+  height: 100%; min-height: 220px;
+  background: linear-gradient(100deg, rgba(255,255,255,.04) 30%, rgba(255,255,255,.1) 50%, rgba(255,255,255,.04) 70%) 0 0 / 200% 100%;
+  animation: preview-shimmer 1.4s linear infinite;
+}
+/* 원본 · 수정안 표시는 이미지 왼쪽 위 배지로 */
+.regen-compare figcaption {
+  position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(0, 0, 0, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.regen-button {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px;
+  border: 0; border-radius: 999px; background: var(--apple-text); color: #000;
+  font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: transform .4s var(--ease);
+}
+.regen-button:hover { transform: scale(1.02); }
+.regen-next { display: flex; align-items: center; gap: 14px; }
+.regen-next p { margin: 0; color: var(--apple-muted); font-size: 13px; line-height: 1.5; }
+.regen-links { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--apple-muted); font-size: 14px; }
+.regen-links button, .regen-links a {
+  padding: 0; border: 0; background: none; color: var(--apple-muted); font: inherit; font-weight: 600;
+  text-decoration: none; cursor: pointer; transition: color .3s var(--ease);
+}
+.regen-links button:hover:not(:disabled), .regen-links a:hover { color: var(--apple-text); }
+.regen-links button:disabled { cursor: progress; }
+@media (max-width: 600px) {
+  .regen-intro, .regen-next { flex-direction: column; align-items: stretch; }
+  .regen-compare { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .regen-skeleton, .regen-compare img { animation: none; } }

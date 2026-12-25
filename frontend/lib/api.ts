@@ -22,21 +22,21 @@ export async function fromApi<T>(path: string): Promise<T | null> {
 }
 
 /** 브라우저에서 부른다. 실패하면 화면에 그대로 보여 줄 문장을 던진다. */
-export async function send<T>(path: string, body: FormData | object): Promise<T> {
-  const form = body instanceof FormData;
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
-      method: "POST",
-      headers: form ? undefined : { "content-type": "application/json" },
-      body: form ? body : JSON.stringify(body),
-    });
+    res = await fetch(`/api${path}`, init);
   } catch {
-    throw new Error("연결이 끊겼어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+    throw new Error("서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new Error(typeof data?.detail === "string" ? data.detail : "입력한 값을 다시 확인해 주세요.");
-  }
+  if (!res.ok) throw new Error(typeof data?.detail === "string" ? data.detail : "입력한 값을 다시 확인해 주세요.");
   return data as T;
+}
+
+export const fetchReview = (id: string) => call<Review>(`/reviews/${encodeURIComponent(id)}`, { cache: "no-store" });
+
+export function send<T>(path: string, body: FormData | object): Promise<T> {
+  if (body instanceof FormData) return call<T>(path, { method: "POST", body });
+  return call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 }
